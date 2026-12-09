@@ -91,7 +91,7 @@ let curSection = 'taught', curModule = 'quant', curWeek = 'Week 1';
 
 const TYPE_GROUPS = [
   { id: 'assigned', label: 'Assigned Readings', match: d => ['pdf', 'file'].includes(d.type) && (d.tags || []).includes('kind:assigned') },
-  { id: 'lecture', label: 'Lecture Notes', match: d => (d.tags || []).includes('kind:lecture') },
+  { id: 'lecture', label: 'Lecture Materials', match: d => (d.tags || []).includes('kind:lecture') },
   { id: 'slides', label: 'Slides', match: d => /\.pptx/i.test(d.title || '') || (d.tags || []).includes('kind:slides') },
   { id: 'notes', label: 'Own Notes', match: d => d.type === 'note' },
   { id: 'refs', label: 'References', match: d => d.type === 'reference' },
@@ -503,11 +503,14 @@ function renderTabs() {
   }));
 
   const m = module_();
+  const natColl = new Intl.Collator(undefined, { numeric: true, sensitivity: 'base' });
   const flatUnits = unitList().slice().sort(function(a, b){
     const au = (a || '').split('>').map(function(x){return x.trim();});
     const bu = (b || '').split('>').map(function(x){return x.trim();});
     for (let i = 0; i < Math.max(au.length, bu.length); i++) {
-      const av = au[i] === undefined ? -1 : au[i].localeCompare(bu[i] === undefined ? '' : bu[i]);
+      if (au[i] === undefined) return -1;
+      if (bu[i] === undefined) return 1;
+      const av = natColl.compare(au[i], bu[i]);
       if (av !== 0) return av;
     }
     return au.length - bu.length;
@@ -626,8 +629,12 @@ function renderDashboard() {
   dash.innerHTML = notebookCard() + TYPE_GROUPS.map(g => {
     const items = docs.filter(g.match);
     return '<div class="card typecard">' +
-      '<h3>' + g.label + '<span class="count">' + items.length + '</span></h3>' +
+      '<h3 style="display:flex;align-items:center;justify-content:space-between;">' + g.label + '<span class="count">' + items.length + '</span></h3>' +
       (items.length ? '<div class="item-list">' + items.map(docItem).join('') + '</div>' : '<div class="muted">Nothing here yet.</div>') +
+      '<div style="display:flex;gap:6px;margin-top:8px;">' +
+      '<button class="ghost small" id="add-' + g.id + '-file">+ Add file</button>' +
+      '<button class="ghost small" id="add-' + g.id + '-entry">+ Add ' + (g.id === 'notes' ? 'note' : (g.id === 'refs' ? 'reference' : 'entry')) + '</button>' +
+      '</div>' +
       '</div>';
   }).join('') +
 
@@ -645,7 +652,49 @@ function renderDashboard() {
     '</div>';
 
   wireUpload();
+  TYPE_GROUPS.forEach(g => {
+    const fb = document.getElementById('add-' + g.id + '-file');
+    if (fb) fb.onclick = () => {
+      const sel = document.getElementById('up-kind');
+      if (sel) sel.value = (g.id === 'assigned') ? 'kind:assigned' : (g.id === 'lecture') ? 'kind:lecture' : (g.id === 'slides') ? 'kind:slides' : '';
+      document.getElementById('file').click();
+    };
+    const eb = document.getElementById('add-' + g.id + '-entry');
+    if (eb) eb.onclick = () => openEntryModal(g.id);
+  });
   document.getElementById('note-save').addEventListener('click', saveNote);
+}
+
+// ── Generic +Add on every panel: notes, references, and typed entries ──
+function openEntryModal(kind) {
+  const isNote = kind === 'notes';
+  const isRef = kind === 'refs';
+  const kt = (kind === 'assigned') ? 'kind:assigned' : (kind === 'lecture') ? 'kind:lecture' : (kind === 'slides') ? 'kind:slides' : '';
+  const label = isNote ? 'note' : (isRef ? 'reference' : 'entry');
+  openMiniModal('Add ' + label + ' to ' + esc(curWeek),
+    '<label class="muted" style="font-size:12px;display:block;margin:0 0 4px;">Title</label>' +
+    '<input type="text" id="entry-title" style="width:100%;box-sizing:border-box;">' +
+    '<label class="muted" style="font-size:12px;display:block;margin:12px 0 4px;">' + (isNote ? 'Note (markdown welcome)' : 'Details — citation, link or markdown') + '</label>' +
+    '<textarea id="entry-body" rows="6" style="width:100%;box-sizing:border-box;"></textarea>',
+    [['Cancel', 'ghost', closeMiniModal], ['Save', '', async () => {
+      const t = document.getElementById('entry-title').value.trim();
+      const b = document.getElementById('entry-body').value;
+      if (!t && !b) { ARG.toast('Nothing to save.'); return; }
+      const tags = ['module:' + curModule, 'section:' + curWeek];
+      if (kt) tags.push(kt);
+      try {
+        await api('/documents', { method: 'POST', headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ title: t || 'Untitled ' + label, type: isNote ? 'note' : (isRef ? 'reference' : 'file'), content: b, tags, moduleSource: curModule }) });
+        // archive the entry to Drive alongside everything else
+        try {
+          await api('/gdrive/upload', { method: 'POST', headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify({ fileName: 'Library/' + section().name + '/' + module_().name + '/' + curWeek + '/' + (t || 'untitled-' + label) + '.md', content: (t ? '# ' + t + '\n\n' : '') + b, mimeType: 'text/markdown' }) });
+        } catch (e) {}
+        closeMiniModal(); loadDocs();
+        ARG.toast(label.charAt(0).toUpperCase() + label.slice(1) + ' added.');
+      } catch (e) { ARG.toast('Could not save: ' + e.message); }
+    }]]);
+  setTimeout(() => document.getElementById('entry-title').focus(), 40);
 }
 
 // ── Upload ────────────────────────────────────────────
