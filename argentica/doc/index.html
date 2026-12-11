@@ -1,0 +1,461 @@
+<!DOCTYPE html>
+<html lang="en-GB">
+<head>
+<link rel="icon" href="/favicon.ico" sizes="any">
+<link rel="icon" type="image/png" sizes="32x32" href="/favicon-32.png">
+<link rel="apple-touch-icon" href="/apple-touch-icon.png">
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Argentica — Document Centre</title>
+<link rel="stylesheet" href="/shared/argentica.css">
+<style>
+  .doc-shell { display: grid; grid-template-columns: 1fr 360px; gap: 18px; align-items: start; }
+  @media (max-width: 980px) { .doc-shell { grid-template-columns: 1fr; } }
+  .doc-meta-badge { display:inline-flex; align-items:center; gap:6px; background:var(--ivory); border:1px solid var(--line); border-radius:18px; padding:3px 12px; font-size:12px; }
+  .chip { display:inline-block; background:var(--ivory); border:1px solid var(--line); border-radius:14px; padding:2px 10px; font-size:12px; margin:2px 4px 2px 0; }
+  .side-card h4 { margin:0 0 8px; font-family:'EB Garamond',Georgia,serif; color:#5c2d3f; font-size:16px; }
+  .side-card { background:#fbf8f1; border:1px solid var(--line); border-radius:10px; padding:14px; margin-bottom:14px; }
+  .link-item { display:flex; justify-content:space-between; align-items:center; padding:4px 0; font-size:12.5px; gap:6px; border-bottom:1px solid rgba(15,59,58,.07); }
+  .link-item:last-child { border-bottom:none; }
+  #ink-layer { position:absolute; inset:0; pointer-events:none; touch-action:none; }
+  #ink-layer.on { pointer-events:auto; cursor:crosshair; }
+  .docstage { position:relative; background:#fbfbf8; border:1px solid var(--line); border-radius:10px; padding:56px 64px; }
+  .doc-inner { background:#fff; border:1px solid rgba(0,0,0,.08); border-radius:4px; padding:26px 30px; min-height:320px; overflow:visible; }
+  .ink-toolbar { display:none; gap:6px; align-items:center; margin:0 0 10px; flex-wrap:wrap; }
+  .ink-toolbar.show { display:flex; }
+  .pen-btn { width:30px; height:30px; border-radius:50%; border:2px solid var(--line); cursor:pointer; padding:0; }
+  .pen-btn.sel { border-color:#5c2d3f; box-shadow:0 0 0 2px rgba(92,45,63,.3); }
+  .hilite-btn { width:34px; height:22px; border-radius:5px; border:1px solid var(--line); cursor:pointer; padding:0; }
+  .chapter-row { display:flex; align-items:center; gap:8px; padding:5px 0; border-bottom:1px solid rgba(15,59,58,.07); font-size:12.5px; }
+  .harvard-box { font-size:12.5px; background:#fff; border:1px solid var(--line); border-radius:8px; padding:10px; line-height:1.5; word-break:break-word; }
+</style>
+</head>
+<body>
+<div class="arg-page" data-key="library">
+  <div class="arg-pagehead spread">
+    <div>
+      <h1>Document Centre</h1>
+      <div class="crumb" id="doc-crumb">Loading…</div>
+    </div>
+    <div id="doc-number-badge" class="doc-meta-badge" style="display:none;"><b id="doc-no">#—</b> <span id="doc-type-label" class="muted"></span></div>
+  </div>
+
+  <div class="doc-shell">
+    <div>
+      <div class="ink-toolbar" id="ink-toolbar">
+        <span class="muted" style="font-size:11px; margin-right:2px;">Pen</span>
+        <button class="pen-btn" data-c="#1b1b1b" data-w="2.2" style="background:#1b1b1b;" title="Black pen"></button>
+        <button class="pen-btn sel" data-c="#c0392b" data-w="2.2" style="background:#c0392b;" title="Red pen"></button>
+        <button class="pen-btn" data-c="#1f4e79" data-w="2.2" style="background:#1f4e79;" title="Blue pen"></button>
+        <button class="pen-btn" data-c="#1e7145" data-w="2.2" style="background:#1e7145;" title="Green pen"></button>
+        <span class="muted" style="font-size:11px; margin:0 2px 0 10px;">Highlighter</span>
+        <button class="hilite-btn" data-c="#ffe066" data-w="18" data-a="0.45" style="background:#ffe066;" title="Yellow highlighter"></button>
+        <button class="hilite-btn" data-c="#ff9ec4" data-w="18" data-a="0.40" style="background:#ff9ec4;" title="Pink highlighter"></button>
+        <button class="hilite-btn" data-c="#9fd0ff" data-w="18" data-a="0.45" style="background:#9fd0ff;" title="Blue highlighter"></button>
+        <span style="flex:1;"></span>
+        <button id="btn-erase-all" class="ghost small">Clear ink</button>
+      </div>
+      <div class="annot-toggle" style="display:flex; gap:6px; margin:0 0 10px;">
+        <button id="btn-annotate" class="ghost small" title="Freehand ink over and around the document — purely visual, never alters the source">✎ Annotate</button>
+        <a id="btn-back" class="ghost small" style="text-decoration:none;">← Back</a>
+      </div>
+      <div class="docstage" id="docstage">
+        <div class="doc-inner" id="doc-content"></div>
+        <canvas id="ink-layer"></canvas>
+      </div>
+      <div class="muted" style="font-size:11px; margin-top:6px;">Ink lives as a separate visual layer keyed to this doc — the source file itself is never modified. Margin space around the document is drawable.</div>
+    </div>
+    <div id="doc-rail"></div>
+  </div>
+</div>
+
+<div id="mini-modal" style="position:fixed;inset:0;background:rgba(43,33,23,.34);z-index:430;display:none;align-items:center;justify-content:center;">
+  <div style="background:#f7f3e9;border:1px solid #d8cfc0;border-radius:12px;padding:22px 24px;width:min(560px,94vw);max-height:86vh;overflow-y:auto;">
+    <h3 id="mini-title" style="margin:0 0 2px;font-family:'EB Garamond',Georgia,serif;color:#5c2d3f;">Edit</h3>
+    <div id="mini-body" style="margin-top:10px;"></div>
+    <div id="mini-actions" style="display:flex;justify-content:flex-end;gap:8px;margin-top:18px;"></div>
+  </div>
+</div>
+
+<script src="/shared/argentica.js"></script>
+<script>
+ARG.buildShell('library');
+const { api, esc } = ARG;
+
+const params = new URLSearchParams(location.search);
+const docId = params.get('doc') || '';
+let doc = null, strokes = [], inking = false;
+let pen = { c:'#c0392b', w:2.2, a:1 };
+
+const DOC_TYPES = ['Study','Journal Article','News Story','Editorial','Mark Scheme','Data Set','Lecture Notes','Reading List','Report','Transcript','Note','Reference','Other'];
+const TYPE_PREFIX = { 'Journal Article':'JA','News Story':'NS','Editorial':'OP','Mark Scheme':'MK','Data Set':'DS','Lecture Notes':'LN','Reading List':'RL','Report':'RP','Transcript':'TR','Reference':'RF','Study':'ST','Note':'NT','Other':'DOC' };
+
+function openMiniModal(title, bodyHtml, actions) {
+  document.getElementById('mini-title').textContent = title;
+  document.getElementById('mini-body').innerHTML = bodyHtml;
+  const act = document.getElementById('mini-actions'); act.innerHTML = '';
+  actions.forEach(([label, cls, fn]) => { const b = document.createElement('button'); b.className = cls; b.textContent = label; b.onclick = () => fn(); act.appendChild(b); });
+  document.getElementById('mini-modal').style.display = 'flex';
+}
+function closeMiniModal() { document.getElementById('mini-modal').style.display = 'none'; }
+const lbl = (t) => '<label class="muted" style="font-size:12px;display:block;margin:10px 0 4px;">' + t + '</label>';
+const inp = (id, v, ph) => '<input type="text" id="' + id + '" value="' + esc(v || '') + '" placeholder="' + esc(ph || '') + '" style="width:100%;box-sizing:border-box;">';
+
+async function saveDoc(patch) {
+  Object.assign(doc, patch);
+  await api('/documents', { method:'POST', headers:{'Content-Type':'application/json'},
+    body: JSON.stringify({ id: doc.id, title: doc.title, type: doc.type, content: doc.content,
+      tags: doc.tags || [], annotations: doc.annotations || [], moduleSource: doc.moduleSource,
+      docPrefix: doc.docPrefix, docNum: doc.docNum, sourceUrl: doc.sourceUrl, harvard: doc.harvard,
+      collections: doc.collections, links: doc.links, notesAttached: doc.notesAttached,
+      chats: doc.chats, chapters: doc.chapters, audioAsset: doc.audioAsset }) });
+}
+
+// ── Boot: load doc, allocate type-based number ──
+async function boot() {
+  if (!docId) { document.getElementById('doc-content').innerHTML = '<p>No document selected.</p>'; return; }
+  try { const rec = await api('/documents/' + docId); doc = rec.document || rec; }
+  catch (e) { document.getElementById('doc-content').innerHTML = '<p>Could not load document.</p>'; return; }
+  if (!doc.docPrefix) {
+    const dtypeTag = (doc.tags || []).find(t => t.startsWith('dtype:'));
+    const pref = (dtypeTag && TYPE_PREFIX[dtypeTag.replace('dtype:','')]) || 'ARG';
+    try {
+      const c = await api('/kv/get?key=arg:doc-counter:' + pref);
+      const raw = c.value || c.result || c.data;
+      const n = raw ? parseInt(String(raw), 10) : 0;
+      doc.docNum = isNaN(n) ? 1 : n + 1;
+      await api('/kv/set', { method:'POST', headers:{'Content-Type':'application/json'}, body: JSON.stringify({ key:'arg:doc-counter:' + pref, value:String(doc.docNum) }) });
+      doc.docPrefix = pref;
+      await saveDoc({ docPrefix: pref, docNum: doc.docNum });
+    } catch (e) { doc.docPrefix = pref; doc.docNum = doc.docNum || 1; }
+  }
+  if (!doc.sourceUrl && typeof doc.content === 'string' && /^https?:/.test(doc.content)) doc.sourceUrl = doc.content;
+  document.getElementById('doc-number-badge').style.display = 'inline-flex';
+  document.getElementById('doc-no').textContent = '#' + String(doc.docPrefix || 'ARG') + '-' + String(doc.docNum || 0).padStart(4, '0');
+  const dt2 = (doc.tags || []).find(t => t.startsWith('dtype:'));
+  document.getElementById('doc-type-label').textContent = dt2 ? dt2.replace('dtype:','') : '';
+  renderDoc(); loadInk(); renderRail();
+}
+
+// ── Centre stage ──
+function renderDoc() {
+  const stage = document.getElementById('doc-content');
+  const content = doc.content || '';
+  if (typeof content === 'string' && /^https?:/.test(content)) {
+    const name = esc(String(content).split('/').pop().split('?')[0]);
+    if (/\.pdf$/i.test(content)) stage.innerHTML = '<iframe src="' + esc(content) + '" style="width:100%; height:72vh; border:none;"></iframe>';
+    else if (/\.(png|jpe?g|gif|webp)$/i.test(content)) stage.innerHTML = '<img src="' + esc(content) + '" style="max-width:100%;">';
+    else stage.innerHTML = '<p>This file opens externally:</p><p><a class="ghost small" style="text-decoration:none;" href="' + esc(content) + '" target="_blank" rel="noopener">Open ' + name + ' ↗</a></p>';
+  } else {
+    stage.innerHTML = content && String(content).trim().startsWith('<')
+      ? content
+      : '<p style="white-space:pre-wrap; font-size:15px; line-height:1.7;">' + esc(content || '(empty)') + '</p>';
+  }
+  document.getElementById('doc-crumb').innerHTML = 'Document Centre / <b>' + esc(doc.title || 'Untitled') + '</b>';
+  const back = document.getElementById('btn-back');
+  back.href = doc.moduleSource ? '/argentica/library/' : '/argentica/library/';
+}
+
+// ── Ink layer: multi-colour pens + highlighters, margins drawable ──
+function ink_c() { return document.getElementById('ink-layer'); }
+function sizeCanvas() {
+  const stage = document.getElementById('docstage');
+  const c = ink_c();
+  c.width = stage.scrollWidth; c.height = stage.scrollHeight;
+  redrawInk();
+}
+function redrawInk() {
+  const c = ink_c(); const x = c.getContext('2d');
+  x.clearRect(0, 0, c.width, c.height);
+  x.lineCap = 'round'; x.lineJoin = 'round';
+  strokes.forEach(s => {
+    x.globalAlpha = s.a == null ? 1 : s.a;
+    x.strokeStyle = s.c; x.lineWidth = s.w;
+    x.beginPath();
+    s.p.forEach((pt, i) => i ? x.lineTo(pt.x, pt.y) : x.moveTo(pt.x, pt.y));
+    x.stroke();
+  });
+  x.globalAlpha = 1;
+}
+function pt(e) { const r = ink_c().getBoundingClientRect(); return { x: e.clientX - r.left, y: e.clientY - r.top }; }
+async function saveInk() { try { await api('/kv/set', { method:'POST', headers:{'Content-Type':'application/json'}, body: JSON.stringify({ key:'arg:ink:' + docId, value: JSON.stringify(strokes) }) }); } catch (e) {} }
+async function loadInk() {
+  try { const d = await api('/kv/get?key=arg:ink:' + docId); const raw = d.value || d.result || d.data; strokes = raw ? (typeof raw === 'string' ? JSON.parse(raw) : raw) : []; }
+  catch (e) { strokes = []; }
+  sizeCanvas(); redrawInk();
+}
+function toggleInk() {
+  inking = !inking;
+  const c = ink_c();
+  c.classList.toggle('on', inking);
+  document.getElementById('ink-toolbar').classList.toggle('show', inking);
+  if (inking) {
+    sizeCanvas();
+    let cur = null;
+    c.onpointerdown = e => { e.preventDefault(); cur = { c: pen.c, w: pen.w, a: pen.a, p: [pt(e)] }; strokes.push(cur); };
+    c.onpointermove = e => { if (!cur) return; cur.p.push(pt(e)); redrawInk(); };
+    c.onpointerup = c.onpointerleave = async () => { if (cur) await saveInk(); cur = null; };
+  }
+}
+document.getElementById('btn-annotate').addEventListener('click', toggleInk);
+document.getElementById('btn-erase-all').addEventListener('click', async () => { strokes = []; redrawInk(); await saveInk(); });
+document.querySelectorAll('.pen-btn, .hilite-btn').forEach(b => b.addEventListener('click', () => {
+  document.querySelectorAll('.pen-btn, .hilite-btn').forEach(x => x.classList.remove('sel'));
+  b.classList.add('sel');
+  pen = { c: b.dataset.c, w: parseFloat(b.dataset.w), a: b.dataset.a ? parseFloat(b.dataset.a) : 1 };
+}));
+
+// ── Harvard citation ──
+function seedHarvard() {
+  if (doc.harvard) return doc.harvard;
+  const url = doc.sourceUrl || '';
+  const hf = doc.harvardFields || {};
+  const yr = hf.year || new Date().getFullYear();
+  let s = (hf.author || '?') + ' (' + yr + '). ' + (doc.title || 'Untitled') + '. ';
+  if (hf.publisher) s += hf.publisher + '. ';
+  if (url) s += 'Available at: ' + url + '. ';
+  s += 'p. ';   // page slot deliberately left open for you to complete
+  return s;
+}
+
+// ── Rail ──
+function renderRail() {
+  const dtypeTag = (doc.tags || []).find(t => t.startsWith('dtype:'));
+  const dtype = dtypeTag ? dtypeTag.replace('dtype:','') : '';
+  const rail = document.getElementById('doc-rail');
+  const chips = arr => arr.length ? arr.map(x => '<span class="chip">' + esc(x) + '</span>').join('') : '<span class="muted" style="font-size:12px;">none yet</span>';
+  rail.innerHTML =
+    '<div class="side-card"><h4>Doc number &amp; type</h4>' +
+    '<div><span class="chip"><b>' + esc(doc.docPrefix || 'ARG') + '-' + String(doc.docNum || 0).padStart(4,'0') + '</b></span> <span class="chip">' + esc(dtype || 'Unallocated') + '</span></div>' +
+    '<div style="display:flex;gap:6px;margin-top:8px;"><button class="ghost small" onclick="editNumber()">Edit number</button><button class="ghost small" onclick="allocType()">Allocate type</button></div></div>' +
+
+    '<div class="side-card"><h4>Source URL</h4>' +
+    '<div>' + (doc.sourceUrl ? '<span class="chip" style="max-width:100%;overflow:hidden;text-overflow:ellipsis;">' + esc(doc.sourceUrl) + '</span>' : '<span class="muted" style="font-size:12px;">no online source recorded</span>') + '</div>' +
+    '<button class="ghost small mt" onclick="editSourceUrl()">Set / edit source URL</button></div>' +
+
+    '<div class="side-card"><h4>Harvard reference — copy-ready</h4>' +
+    '<div class="harvard-box" id="harv-box">' + esc(seedHarvard()) + '</div>' +
+    '<div style="display:flex;gap:6px;margin-top:8px;"><button class="small" onclick="copyHarvard()">⧉ Copy</button><button class="ghost small" onclick="editHarvard()">Edit fields</button></div>' +
+    '<div class="muted" style="font-size:11px;margin-top:6px;">Ends with an open page slot (p. ) — complete it when you cite.</div></div>' +
+
+    '<div class="side-card"><h4>Ask the assistant — attached chats</h4>' +
+    '<div id="chat-list">' + renderChats() + '</div>' +
+    '<div style="display:flex;gap:6px;flex-wrap:wrap;margin-top:8px;">' +
+    '<button class="small" onclick="askAI(\'summarise\')">✨ Summarise</button>' +
+    '<button class="ghost small" onclick="askAI(\'discuss\')">💬 Discuss</button>' +
+    '<button class="ghost small" onclick="askAI(\'blank\')">＋ Chat</button></div></div>' +
+
+    '<div class="side-card"><h4>Tags — loosest connection</h4><div>' + chips((doc.tags||[]).filter(t=>!t.startsWith('dtype:')&&!t.startsWith('module:')&&!t.startsWith('section:'))) + '</div>' +
+    '<button class="ghost small mt" onclick="addTag()">+ Tag</button></div>' +
+
+    '<div class="side-card"><h4>Collections — formal category</h4><div>' + chips(doc.collections || []) + '</div>' +
+    '<button class="ghost small mt" onclick="addToCollection()">+ Collection</button></div>' +
+
+    '<div class="side-card"><h4>Location — Library / KB</h4>' + renderLocations() +
+    '<button class="ghost small mt" onclick="addLocation()">+ Add to section / module</button></div>' +
+
+    '<div class="side-card"><h4>Links — “you ought to look at…”</h4><div id="link-list">' + renderLinks() + '</div>' +
+    '<button class="ghost small mt" onclick="linkTo()">Link to…</button></div>' +
+
+    '<div class="side-card"><h4>Notes — your direct response</h4><div id="notes-list">' + renderNotes() + '</div>' +
+    '<button class="ghost small mt" onclick="addNoteHere()">+ Note</button></div>' +
+
+    '<div class="side-card"><h4>Audio asset — read aloud</h4><div id="tts-box">' + renderTts() + '</div>' +
+    '<button class="ghost small mt" onclick="makeAudio()">🔊 Create audio of source</button></div>' +
+
+    '<div class="side-card"><h4>Chapters</h4><div id="chapters-box">' + renderChapterRows() + '</div>' +
+    '<button class="ghost small mt" onclick="addChapterMarker()">+ Chapter marker</button></div>';
+}
+function renderLocations() {
+  const locs = (doc.tags || []).filter(t => t.startsWith('module:') || t.startsWith('section:'));
+  if (!locs.length) return '<div><span class="muted" style="font-size:12px;">not filed yet</span></div>';
+  return '<div>' + locs.map(l => '<span class="chip">' + esc(l) + '</span>').join('') + '</div>';
+}
+function renderLinks() {
+  const links = doc.links || [];
+  if (!links.length) return '<span class="muted" style="font-size:12px;">none yet</span>';
+  return links.map(l => '<div class="link-item"><span>' + esc(l.title) + '</span><button class="ghost small" onclick="unlink(\'' + esc(l.id) + '\')">✕</button></div>').join('');
+}
+function renderNotes() {
+  const notes = doc.notesAttached || [];
+  if (!notes.length) return '<span class="muted" style="font-size:12px;">none yet</span>';
+  return notes.map((n,i) => '<div style="border:1px solid var(--line);border-radius:8px;padding:8px;margin:6px 0;"><div><b style="font-size:12px;">' + new Date(n.ts).toLocaleDateString('en-GB') + '</b><div style="white-space:pre-wrap;font-size:13px;margin-top:4px;">' + esc(n.text) + '</div></div><button class="ghost small" onclick="delNote(' + i + ')">✕</button></div>').join('');
+}
+function renderTts() {
+  if (!doc.audioAsset) return '<span class="muted" style="font-size:12px;">no audio yet</span>';
+  return '<div><audio controls style="width:100%;" src="' + esc(doc.audioAsset.url) + '"></audio></div>';
+}
+function renderChapterRows() {
+  const ch = doc.chapters || [];
+  if (!ch.length) return '<span class="muted" style="font-size:12px;">none yet</span>';
+  return ch.map((c,i) => '<div class="chapter-row"><b style="min-width:34px;">' + (i+1) + '</b><span style="flex:1;">' + esc(c.label) + '</span><span class="muted">' + fmtT(c.start) + '</span><button class="ghost small" onclick="delChapter(' + i + ')">✕</button></div>').join('');
+}
+function renderChats() {
+  const chats = doc.chats || [];
+  if (!chats.length) return '<span class="muted" style="font-size:12px;">no attached chats yet</span>';
+  return chats.map(c => '<div class="link-item"><span><b>' + esc(c.id) + '</b> <span class="muted">' + esc(c.title || '') + '</span></span><button class="ghost small" onclick="resumeChat(\'' + esc(c.id) + '\')">Open</button></div>').join('');
+}
+function fmtT(s) { if (s==null) return '—'; const m=Math.floor(s/60), x=Math.round(s%60); return m + ':' + String(x).padStart(2,'0'); }
+
+// ── Actions ──
+window.editNumber = () => {
+  openMiniModal('Edit doc number', lbl('Prefix (e.g. MN, UCL, KCL — letters/numbers)') + inp('np-pref', doc.docPrefix, 'MN') + lbl('Number') + inp('np-num', doc.docNum, '1'),
+    [['Cancel','ghost',closeMiniModal],['Save','',async () => {
+      const p = (document.getElementById('np-pref').value || 'ARG').toUpperCase().replace(/[^A-Z0-9]/g,'').slice(0,6) || 'ARG';
+      const n = parseInt(document.getElementById('np-num').value, 10);
+      doc.docPrefix = p; doc.docNum = isNaN(n) ? doc.docNum : n;
+      await saveDoc({ docPrefix: p, docNum: doc.docNum });
+      closeMiniModal();
+      document.getElementById('doc-no').textContent = '#' + p + '-' + String(doc.docNum).padStart(4,'0');
+      renderRail(); ARG.toast('Doc number set: ' + p + '-' + String(doc.docNum).padStart(4,'0'));
+    }]]);
+};
+window.editSourceUrl = () => {
+  openMiniModal('Source URL', lbl('Online version of this source (if any) — your annotated copy stays the master') + inp('su-in', doc.sourceUrl, 'https://…'),
+    [['Cancel','ghost',closeMiniModal],['Save','',async () => {
+      doc.sourceUrl = document.getElementById('su-in').value.trim();
+      await saveDoc({ sourceUrl: doc.sourceUrl });
+      closeMiniModal(); renderRail(); ARG.toast('Source URL saved.');
+    }]]);
+};
+window.copyHarvard = async () => {
+  const txt = document.getElementById('harv-box').textContent;
+  try { await navigator.clipboard.writeText(txt); ARG.toast('Harvard reference copied.'); }
+  catch (e) { ARG.toast('Select the text and copy manually.'); }
+};
+window.editHarvard = () => {
+  const hf = doc.harvardFields || {};
+  openMiniModal('Harvard fields', lbl('Author (Surname, Initial.)') + inp('hv-a', hf.author, 'Milburn, A.') + lbl('Year') + inp('hv-y', hf.year, '2026') + lbl('Publisher / journal / outlet') + inp('hv-p', hf.publisher, 'The Guardian') + lbl('Reference text (rebuilds from fields if cleared)') + '<textarea id="hv-t" rows="4" style="width:100%;box-sizing:border-box;">' + esc(doc.harvard || '') + '</textarea>',
+    [['Cancel','ghost',closeMiniModal],['Save','',async () => {
+      doc.harvardFields = { author: document.getElementById('hv-a').value.trim(), year: document.getElementById('hv-y').value.trim(), publisher: document.getElementById('hv-p').value.trim() };
+      const t = document.getElementById('hv-t').value.trim();
+      const prev = doc.harvard; doc.harvard = null;
+      doc.harvard = t || seedHarvard();
+      await saveDoc({ harvard: doc.harvard, harvardFields: doc.harvardFields });
+      closeMiniModal(); renderRail(); ARG.toast('Reference saved.');
+      void prev;
+    }]]);
+};
+window.allocType = () => {
+  openMiniModal('Allocate doc type', lbl('Format of this document') +
+    '<select id="dt-sel" style="width:100%;box-sizing:border-box;">' + DOC_TYPES.map(t => '<option' + (((doc.tags||[]).includes('dtype:'+t))?' selected':'') + '>' + t + '</option>').join('') + '</select>',
+    [['Cancel','ghost',closeMiniModal],['Save','',async () => {
+      const t = document.getElementById('dt-sel').value;
+      doc.tags = (doc.tags || []).filter(x => !x.startsWith('dtype:')); doc.tags.push('dtype:' + t);
+      await saveDoc({ tags: doc.tags });
+      closeMiniModal(); renderRail();
+      document.getElementById('doc-type-label').textContent = t;
+      ARG.toast('Type allocated: ' + t);
+    }]]);
+};
+window.addTag = () => {
+  openMiniModal('Add tag', lbl('Keyword — loosest connection welcome') + inp('tag-in', '', 'e.g. deservingness, GLM, NEETs'),
+    [['Cancel','ghost',closeMiniModal],['Add','',async () => {
+      const v = document.getElementById('tag-in').value.trim(); if (!v) return;
+      doc.tags = doc.tags || []; if (!doc.tags.includes(v)) doc.tags.push(v);
+      await saveDoc({ tags: doc.tags }); closeMiniModal(); renderRail(); ARG.toast('Tag added.');
+    }]]);
+};
+window.addToCollection = () => {
+  openMiniModal('Add to collection', lbl('Formal category (e.g. Marxism, Sample Survey, White Paper, Scandinavia)') + inp('col-in', '', 'Marxism'),
+    [['Cancel','ghost',closeMiniModal],['Add','',async () => {
+      const v = document.getElementById('col-in').value.trim(); if (!v) return;
+      doc.collections = doc.collections || []; if (!doc.collections.includes(v)) doc.collections.push(v);
+      await saveDoc({ collections: doc.collections }); closeMiniModal(); renderRail(); ARG.toast('Collection added.');
+    }]]);
+};
+window.addLocation = () => {
+  openMiniModal('Add to section / module', lbl('Section / module / unit (Library or Knowledge Base)') + inp('loc-in', '', 'MSD1 / Just Deserts / General'),
+    [['Cancel','ghost',closeMiniModal],['File here','',async () => {
+      const v = document.getElementById('loc-in').value.trim(); if (!v) return;
+      const segs = v.split('/').map(s => s.trim()).filter(Boolean);
+      const tags = doc.tags || [];
+      if (segs[0]) tags.push('collection-sec:' + segs[0]);
+      if (segs[1]) tags.push('collection-mod:' + segs[1]);
+      if (segs[2]) tags.push('section:' + segs[2]);
+      await saveDoc({ tags }); closeMiniModal(); renderRail(); ARG.toast('Filed.');
+    }]]);
+};
+window.linkTo = async () => {
+  let list = [];
+  try { const data = await api('/documents'); list = data.documents || []; } catch (e) {}
+  const opts = list.filter(d => d.id !== doc.id).map(d => '<option value="' + esc(d.id) + '">' + esc((d.docPrefix || '') + '-' + String(d.docNum || 0).padStart(4,'0') + ' — ' + d.title) + '</option>').join('');
+  openMiniModal('Link — “if you&rsquo;re looking at this, look at that too”', lbl('Pick a document to link') +
+    '<select id="link-sel" style="width:100%;box-sizing:border-box;"><option value="">— choose —</option>' + opts + '</select>',
+    [['Cancel','ghost',closeMiniModal],['Link','',async () => {
+      const id = document.getElementById('link-sel').value; if (!id) return;
+      const other = list.find(d => d.id === id);
+      doc.links = doc.links || [];
+      if (!doc.links.some(l => l.id === id)) doc.links.push({ id, title: other ? other.title : id });
+      await saveDoc({ links: doc.links }); closeMiniModal(); renderRail(); ARG.toast('Linked.');
+    }]]);
+};
+window.unlink = async id => { doc.links = (doc.links || []).filter(l => l.id !== id); await saveDoc({ links: doc.links }); renderRail(); };
+window.addNoteHere = () => {
+  openMiniModal('Your response to this document', '<textarea id="note-in" rows="6" style="width:100%;box-sizing:border-box;" placeholder="Direct response — what you think, what it connects to…"></textarea>',
+    [['Cancel','ghost',closeMiniModal],['Save','',async () => {
+      const v = document.getElementById('note-in').value.trim(); if (!v) return;
+      doc.notesAttached = doc.notesAttached || []; doc.notesAttached.push({ ts: Date.now(), text: v });
+      await saveDoc({ notesAttached: doc.notesAttached }); closeMiniModal(); renderRail(); ARG.toast('Note added.');
+    }]]);
+};
+window.delNote = async i => { doc.notesAttached.splice(i,1); await saveDoc({ notesAttached: doc.notesAttached }); renderRail(); };
+
+// ── Attached AI chats ──
+function chatId() {
+  const d = new Date();
+  const p = n => String(n).padStart(2, '0');
+  return 'MM-' + d.getFullYear() + p(d.getMonth()+1) + p(d.getDate()) + '-' + p(d.getHours()) + p(d.getMinutes());
+}
+window.askAI = async kind => {
+  const id = chatId();
+  const title = kind === 'summarise' ? 'Summary — ' + doc.title : (kind === 'discuss' ? 'Discussion — ' + doc.title : 'Chat — ' + doc.title);
+  doc.chats = doc.chats || [];
+  doc.chats.push({ id, title, ts: Date.now(), doc: doc.id });
+  await saveDoc({ chats: doc.chats });
+  // Hand off to the chat surface with doc context attached
+  sessionStorage.setItem('arg:doc-ctx', JSON.stringify({ id: doc.id, title: doc.title, prefix: doc.docPrefix, num: doc.docNum, sourceUrl: doc.sourceUrl }));
+  if (kind === 'summarise') sessionStorage.setItem('arg:pending-prompt', 'Summarise "' + doc.title + '" — key arguments, method, and how it relates to my work.');
+  else if (kind === 'discuss') sessionStorage.setItem('arg:pending-prompt', 'I want to discuss "' + doc.title + '" in depth.');
+  location.href = '/argentica/chat/';
+};
+window.resumeChat = id => {
+  sessionStorage.setItem('arg:doc-ctx', JSON.stringify({ id: doc.id, title: doc.title, prefix: doc.docPrefix, num: doc.docNum }));
+  sessionStorage.setItem('arg:resume-chat', id);
+  location.href = '/argentica/chat/';
+};
+
+// ── Audio asset + chaptering ──
+window.makeAudio = async () => {
+  const text = typeof doc.content === 'string' && !/^https?:/.test(doc.content) ? doc.content : doc.title;
+  if (!text || text.length < 2) { ARG.toast('No text content to read aloud.'); return; }
+  ARG.toast('Generating audio…');
+  try {
+    const r = await api('/tts', { method:'POST', headers:{'Content-Type':'application/json'}, body: JSON.stringify({ text: String(text).slice(0, 20000) }) });
+    const url = r.url || r.audioUrl || (r.result && r.result.url);
+    if (!url) throw new Error('no audio URL in response');
+    doc.audioAsset = { url, createdAt: Date.now(), source: 'tts' };
+    await saveDoc({ audioAsset: doc.audioAsset });
+    renderRail(); ARG.toast('Audio asset created.');
+  } catch (e) { ARG.toast('TTS failed: ' + (e.message || 'endpoint unavailable').slice(0,80)); }
+};
+window.addChapterMarker = () => {
+  const a = document.querySelector('audio');
+  const t = a ? a.currentTime : null;
+  if (t == null) { ARG.toast('Create the audio first — chapters mark points in the audio.'); return; }
+  openMiniModal('New chapter', lbl('Chapter name') + inp('chap-in', '', 'Chapter ' + ((doc.chapters||[]).length+1)) +
+    '<div class="muted" style="font-size:11px;margin-top:6px;">Marks the current audio position: ' + fmtT(t) + '</div>',
+    [['Cancel','ghost',closeMiniModal],['Add','',async () => {
+      const v = document.getElementById('chap-in').value.trim() || ('Chapter ' + ((doc.chapters||[]).length+1));
+      doc.chapters = doc.chapters || []; doc.chapters.push({ label: v, start: t });
+      doc.audioAsset = doc.audioAsset || {}; doc.audioAsset.chapters = doc.chapters;
+      await saveDoc({ chapters: doc.chapters, audioAsset: doc.audioAsset });
+      closeMiniModal(); renderRail(); ARG.toast('Chapter marked at ' + fmtT(t) + '.');
+    }]]);
+};
+window.delChapter = async i => { doc.chapters.splice(i,1); await saveDoc({ chapters: doc.chapters, audioAsset: doc.audioAsset }); renderRail(); };
+
+boot();
+</script>
+</body>
+</html>
