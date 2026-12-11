@@ -133,10 +133,11 @@ async function loadStructure() {
       { id: 'taught', name: 'Taught', modules: weeks.length ? weeks : DEFAULT_STRUCTURE.sections[0].modules }
     ] };
     for (const m of others) structure.sections.push({ id: m.id, name: m.name, modules: [m] });
-    for (const s of DEFAULT_STRUCTURE.sections) {
-      if (!structure.sections.some(x => x.id === s.id)) structure.sections.push(s);
-    }
-    saveStructure();
+  }
+  // Heal any weeks-kind module missing/corrupting its week count (empty-bar bug class)
+  let healed = false;
+  for (const s of structure.sections) for (const m of (s.modules || [])) {
+    if (m.kind === 'weeks') { const n = parseInt(m.weeks, 10); if (!n || n < 1) { m.weeks = 12; healed = true; } }
   }
   // Tombstones: sections the user deliberately deleted stay deleted
   try {
@@ -148,6 +149,7 @@ async function loadStructure() {
       saveStructure();
     }
   } catch (e) {}
+  if (healed) { for (const s of structure.sections) for (const m of (s.modules || [])) { if (m.kind === 'weeks' && !parseInt(m.weeks, 10)) m.weeks = 12; } saveStructure(); }
   // Restore last position: hash wins if present, else remembered location, else defaults
   const pos = posLoad();
   if (location.hash) {
@@ -464,8 +466,13 @@ function section() { return structure.sections.find(s => s.id === curSection) ||
 function module_() { return section().modules.find(m => m.id === curModule) || section().modules[0]; }
 function unitList() {
   const m = module_();
-  if (m.kind === 'weeks') return Array.from({ length: m.weeks }, (_, i) => 'Week ' + (i + 1));
-  if (m.kind === 'sections') return m.sections;
+  if (m.kind === 'weeks') {
+    const n = parseInt(m.weeks, 10);
+    const count = (n && n > 0) ? n : 12;   // repair missing/corrupt week counts instead of rendering an empty bar
+    m.weeks = count;
+    return Array.from({ length: count }, (_, i) => 'Week ' + (i + 1));
+  }
+  if (m.kind === 'sections') return (m.sections && m.sections.length) ? m.sections : ['General'];
   return ['General'];
 }
 
@@ -507,7 +514,7 @@ window.openSectionCard = id => {
   overviewMode = false; curSection = id;
   const sec = structure.sections.find(x => x.id === id);
   curModule = sec && sec.modules[0] ? sec.modules[0].id : '';
-  curWeek = sec ? unitList()[0] : 'General';
+  curWeek = recallWeek(curModule, unitList());
   writeRoute(); renderTabs(); renderDashboard();
 };
 
