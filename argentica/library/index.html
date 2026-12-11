@@ -63,7 +63,7 @@ function readRoute() {
     if (parts[2]) {
       const wk = /^W\d+$/.test(parts[2]) ? 'Week ' + parts[2].slice(1) : parts[2];
       if (units.includes(wk)) curWeek = wk;
-    } else { curWeek = units[0]; }
+    } else { curWeek = recallWeek(curModule, units); }
   }
 }
 function writeRoute() {
@@ -80,6 +80,9 @@ const DEFAULT_STRUCTURE = {
     { id: 'dissertation', name: 'Dissertation', modules: [
       { id: 'dissertation', name: 'Dissertation', kind: 'sections', sections: ['Literature Review', 'Elena Sources', 'Disability & Deservingness'] }
     ]},
+    { id: 'msd1', name: 'MSD1', modules: [
+      { id: 'msd1', name: 'Just Deserts', kind: 'sections', sections: ['General'] }
+    ]},
     { id: 'phd', name: 'PhD Material', modules: [ { id: 'phd', name: 'PhD Material', kind: 'free' } ]},
     { id: 'concepts', name: 'Concepts & Thinkers', modules: [ { id: 'concepts', name: 'Concepts & Thinkers', kind: 'free' } ]}
   ]
@@ -88,6 +91,22 @@ const DEFAULT_STRUCTURE = {
 let structure = null;
 let allDocs = [];
 let curSection = 'taught', curModule = 'quant', curWeek = 'Week 1';
+
+// ── Position memory: land where you left off, never reset to Week 1 ──
+const POS_KEY = 'arg-library-pos';
+function posLoad() { try { return JSON.parse(localStorage.getItem(POS_KEY) || 'null'); } catch (e) { return null; } }
+function rememberWeek() {
+  const pos = posLoad() || {};
+  pos.modWeeks = pos.modWeeks || {};
+  pos.modWeeks[curModule] = curWeek;
+  pos.section = curSection; pos.module = curModule; pos.week = curWeek;
+  try { localStorage.setItem(POS_KEY, JSON.stringify(pos)); } catch (e) {}
+}
+function recallWeek(modId, units) {
+  const pos = posLoad();
+  const w = pos && pos.modWeeks ? pos.modWeeks[modId] : null;
+  return (w && units.includes(w)) ? w : units[0];
+}
 
 const TYPE_GROUPS = [
   { id: 'assigned', label: 'Assigned Readings', match: d => ['pdf', 'file'].includes(d.type) && (d.tags || []).includes('kind:assigned') },
@@ -119,7 +138,29 @@ async function loadStructure() {
     }
     saveStructure();
   }
-  readRoute();          // honour the URL (e.g. #/taught/quant/W3) on load
+  // Tombstones: sections the user deliberately deleted stay deleted
+  try {
+    const dead = JSON.parse(localStorage.getItem('arg-library-dead') || '[]');
+    const wantDead = dead.filter(id => structure.sections.some(s => s.id === id));
+    if (wantDead.length) {
+      for (const id of wantDead) structure.sections = structure.sections.filter(s => s.id !== id);
+      localStorage.setItem('arg-library-dead', JSON.stringify(dead));
+      saveStructure();
+    }
+  } catch (e) {}
+  // Restore last position: hash wins if present, else remembered location, else defaults
+  const pos = posLoad();
+  if (location.hash) {
+    readRoute();
+  } else if (pos && structure.sections.some(s => s.id === pos.section)) {
+    overviewMode = false; curSection = pos.section;
+    const sec = structure.sections.find(s => s.id === pos.section);
+    if (sec.modules.some(m => m.id === pos.module)) curModule = pos.module; else curModule = sec.modules[0] ? sec.modules[0].id : '';
+    curWeek = recallWeek(curModule, unitList());
+  } else {
+    readRoute();
+  }
+  rememberWeek();
   renderAll();
 }
 
@@ -290,6 +331,7 @@ window.secDelete = id => { if (structure.sections.length < 2) { ARG.toast('Keep 
   const sec = structure.sections.find(x => x.id === id); if (!sec) return;
   askDelete('section "' + sec.name + '"', 'Delete the <b>' + esc(sec.name) + '</b> section and all its subsections?', async () => {
     structure.sections = structure.sections.filter(x => x.id !== id);
+    try { const dead = JSON.parse(localStorage.getItem('arg-library-dead') || '[]'); if (!dead.includes(id)) { dead.push(id); localStorage.setItem('arg-library-dead', JSON.stringify(dead)); } } catch (e) {}
     if (curSection === id) { curSection = structure.sections[0].id; curModule = section().modules[0].id; curWeek = unitList()[0]; }
     await saveStructure(); renderTabs(); }); };
 window.modEdit = id => { const sec = section(); const mod = sec.modules.find(x => x.id === id); if (!mod) return;
@@ -482,8 +524,8 @@ function renderTabs() {
   st.querySelectorAll('button').forEach(b => b.addEventListener('click', () => {
     curSection = b.dataset.id;
     curModule = section().modules[0].id;
-    curWeek = unitList()[0];
-    writeRoute(); renderTabs();
+    curWeek = recallWeek(curModule, unitList());
+    rememberWeek(); writeRoute(); renderTabs();
   }));
 
   const mt = document.getElementById('module-tabs');
@@ -498,8 +540,8 @@ function renderTabs() {
     '<button class="ghost small" style="max-width:none;" onclick="addSubsection()" title="Add a subsection to ' + esc(section().name) + '">+ Subsection</button>';
   mt.querySelectorAll('button[data-id]').forEach(b => b.addEventListener('click', () => {
     curModule = b.dataset.id;
-    curWeek = unitList()[0];
-    writeRoute(); renderTabs();
+    curWeek = recallWeek(curModule, unitList());
+    rememberWeek(); writeRoute(); renderTabs();
   }));
 
   const m = module_();
@@ -529,7 +571,7 @@ function renderTabs() {
   wb.innerHTML = wHtml;
   wb.querySelectorAll('button').forEach(b => b.addEventListener('click', () => {
     curWeek = b.dataset.u === 'General' ? 'General' : (b.dataset.u.startsWith('W') && !b.dataset.u.startsWith('Week') ? 'Week ' + b.dataset.u.slice(1) : b.dataset.u);
-    writeRoute(); renderTabs();
+    rememberWeek(); writeRoute(); renderTabs();
   }));
 
   renderCrumb();
