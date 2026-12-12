@@ -1,6 +1,5 @@
-/* Omnia UI — v20261212a. Requires /omnia/app.js (OMN core). */
+/* Omnia UI — v20261212b. Requires /omnia/app.js (OMN core). */
 
-/* ---------- helpers ---------- */
 function $(id){ return document.getElementById(id); }
 function esc(s){ return String(s==null?'':s).replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;').replace(/"/g,'&quot;'); }
 
@@ -45,19 +44,17 @@ function selectSub(sec, sub){
   $('main-title').textContent = sub.name;
   renderTree(); renderMain();
 }
+function persistSectionsUI(){
+  try{ localStorage.setItem('omnia:sections', JSON.stringify(OMN.state.sections)); }catch(e){}
+  OMN.api('POST','/api/kv/set',{key:'omnia:sections', value:JSON.stringify(OMN.state.sections)}).catch(function(){});
+}
 function addGroup(sec){
-  promptModal('New group in '+sec.name, 'Group name (e.g. “W3 — Ethics” or “MSD1 Part One”)', '', function(name){
+  promptModal('New group in '+sec.name, 'Group name (e.g. W3 or MSD1 Part One)', '', function(name){
     sec.subs = sec.subs || [];
     sec.subs.push({ id:'sub-'+Date.now()+'-'+Math.random().toString(36).slice(2,5), name:name, kind:'group', docs:[] });
-    OMN.persistSections = OMN.persistSections || null; // noop guard
     persistSectionsUI();
     renderTree();
   });
-}
-function persistSectionsUI(){
-  // sections live in core state; mirror-save via core (private persistSections is not exported, so re-use api directly)
-  try{ localStorage.setItem('omnia:sections', JSON.stringify(OMN.state.sections)); }catch(e){}
-  OMN.api('POST','/api/kv/set',{key:'omnia:sections', value:JSON.stringify(OMN.state.sections)}).catch(function(){});
 }
 
 /* ---------- Main body ---------- */
@@ -68,10 +65,10 @@ function renderMain(){
   var inSub = OMN.state.curSub;
   var docIds = inSub ? (inSub.docs||[]) : allSectionDocIds(sec);
   var docs = OMN.state.docs.filter(function(d){ return docIds.indexOf(d.docno)>=0; });
+  body.innerHTML = '';
   var hdr = document.createElement('div');
   hdr.style.cssText='display:flex;justify-content:space-between;align-items:center;margin-bottom:10px;';
   hdr.innerHTML = '<span style="font-size:12px;color:var(--muted);">'+(inSub?esc(inSub.name):esc(sec.name))+' · '+docs.length+' document'+(docs.length===1?'':'s')+'</span>';
-  body.innerHTML = '';
   body.appendChild(hdr);
   if(!docs.length){
     body.innerHTML += '<div class="empty">No documents here yet. Use “+ Document” above to upload or paste.</div>';
@@ -100,8 +97,8 @@ var uploadCtx = null;
 function openUploadModal(){
   var sec = OMN.state.curSection; if(!sec){ OMN.toast('Pick a section first.'); return; }
   var target = OMN.state.curSub || {id:sec.id, name:sec.name, docs:sec.docs};
-  var ov = modalBase('Upload to ' + target.name);
-  ov.appendChild(label('File'));
+  var bx = modalBase('Upload to ' + target.name);
+  bx.appendChild(mLabel('File'));
   var zone = document.createElement('div');
   zone.className='upload-zone';
   zone.innerHTML='<div style="font-size:30px;">📄</div><div style="font-weight:600;">Drop file here or click to browse</div><div style="font-size:12px;color:var(--muted);">PDF, DOCX, TXT, MD, CSV</div>';
@@ -115,65 +112,60 @@ function openUploadModal(){
   function picked(file){
     uploadCtx = { file:file, target:target };
     zone.innerHTML='<div style="font-weight:600;">'+esc(file.name)+'</div><div style="font-size:12px;color:var(--muted);">'+(file.size/1024|0)+' KB · click to change</div>';
-    zone.onclick=function(){ fi.click(); };
   }
-  ov.appendChild(zone); ov.appendChild(fi);
-  ov.appendChild(label('Doc type'));
+  bx.appendChild(zone); bx.appendChild(fi);
+  bx.appendChild(mLabel('Doc type'));
   var sel = document.createElement('select'); sel.className='sel';
   ['Ess. Reading','Rec. Reading','Dataset','Source','Spec / Mark Scheme','Journal (mine)','Imported Chat'].forEach(function(t){
     var o=document.createElement('option'); o.value=t; o.textContent=t; sel.appendChild(o);
   });
-  ov.appendChild(sel);
+  bx.appendChild(sel);
   var cb = document.createElement('label');
   cb.style.cssText='display:flex;gap:8px;align-items:center;font-size:13px;margin:12px 0;cursor:pointer;';
   cb.innerHTML='<input type="checkbox" id="ra-now"> <span>Produce read-aloud version immediately (extracts text on upload)</span>';
-  ov.appendChild(cb);
+  bx.appendChild(cb);
   var row = document.createElement('div'); row.style.cssText='display:flex;gap:8px;justify-content:flex-end;margin-top:8px;';
-  row.appendChild(cancelBtn(ov));
+  row.appendChild(cancelBtn(bx));
   var ok = document.createElement('button'); ok.className='btn primary'; ok.textContent='Upload';
   ok.onclick=function(){
     if(!uploadCtx){ OMN.toast('Choose a file first.'); return; }
     var readNow = $('ra-now') && $('ra-now').checked;
-    ov.remove();
+    closeModal(bx);
     var t = uploadCtx.target;
-    var sec2 = OMN.state.curSection;
-    OMN.upload(uploadCtx.file, t.id, { doctype: sel.value, readAloudNow: readNow, onCreated:function(doc){
-      t.docs = t.docs || []; t.docs.push(doc.docno); persistSectionsUI();
-    }});
+    OMN.upload(uploadCtx.file, t.id, { doctype: sel.value, readAloudNow: readNow });
+    var nd = OMN.state.docs[OMN.state.docs.length-1];
+    if(nd){ t.docs = t.docs || []; t.docs.push(nd.docno); persistSectionsUI(); renderTree(); renderMain(); }
   };
-  row.appendChild(ok); ov.appendChild(row);
-  document.body.appendChild(ov);
+  row.appendChild(ok); bx.appendChild(row);
 }
 function pasteModal(){
   var sec = OMN.state.curSection; if(!sec){ OMN.toast('Pick a section first.'); return; }
   var target = OMN.state.curSub || {id:sec.id, name:sec.name, docs:sec.docs};
-  var ov = modalBase('Paste text as a document');
-  ov.appendChild(label('Title'));
-  var ti = document.createElement('input'); ti.className='inp'; ov.appendChild(ti);
-  ov.appendChild(label('Text (markdown fine)'));
-  var ta = document.createElement('textarea'); ta.className='ta'; ta.style.minHeight='180px'; ov.appendChild(ta);
+  var bx = modalBase('Paste text as a document');
+  bx.appendChild(mLabel('Title'));
+  var ti = document.createElement('input'); ti.className='inp'; bx.appendChild(ti);
+  bx.appendChild(mLabel('Text (markdown fine)'));
+  var ta = document.createElement('textarea'); ta.className='ta'; ta.style.minHeight='180px'; bx.appendChild(ta);
   var row = document.createElement('div'); row.style.cssText='display:flex;gap:8px;justify-content:flex-end;margin-top:8px;';
-  row.appendChild(cancelBtn(ov));
+  row.appendChild(cancelBtn(bx));
   var ok = document.createElement('button'); ok.className='btn primary'; ok.textContent='Create';
   ok.onclick=function(){
     if(!ta.value.trim()){ OMN.toast('Paste some text first.'); return; }
-    ov.remove();
+    closeModal(bx);
     var fake = new File([ta.value], (ti.value.trim()||'pasted-note')+'.md', {type:'text/markdown'});
-    OMN.upload(fake, target.id, { onCreated:function(doc){
-      target.docs = target.docs||[]; target.docs.push(doc.docno); persistSectionsUI();
-    }});
+    OMN.upload(fake, target.id, { doctype:'Journal (mine)' });
+    var nd = OMN.state.docs[OMN.state.docs.length-1];
+    if(nd){ target.docs = target.docs||[]; target.docs.push(nd.docno); persistSectionsUI(); renderTree(); renderMain(); }
   };
-  row.appendChild(ok); ov.appendChild(row);
-  document.body.appendChild(ov);
+  row.appendChild(ok); bx.appendChild(row);
 }
 
-/* ---------- Reader (centralised per-document view) ---------- */
+/* ---------- Reader ---------- */
 function openReader(d){
   OMN.state.curDoc = d;
   var ov = $('doc-overlay'); var rd = $('reader');
   if(!ov||!rd) return;
   rd.innerHTML = '';
-  // Header with BACK button
   var hh = document.createElement('div'); hh.className='reader-hdr';
   hh.style.cssText='display:flex;align-items:center;gap:10px;';
   hh.innerHTML = '<button class="btn small" id="reader-back">← Back</button>' +
@@ -182,7 +174,6 @@ function openReader(d){
     '<button class="btn small" id="reader-dl">⬇ .md</button>' +
     '<button class="btn small" id="reader-close">✕ Close</button>';
   rd.appendChild(hh);
-  // Tabs
   var tabs = document.createElement('div'); tabs.className='reader-tabs';
   var tabNames = ['Document','Notes & Journals','Summary','Details'];
   tabs.innerHTML = tabNames.map(function(t,i){ return '<div class="rtab'+(i===0?' active':'')+'" data-t="'+t+'">'+t+'</div>'; }).join('');
@@ -197,12 +188,12 @@ function openReader(d){
     else renderDetailsTab(rbody,d);
   }
   tabs.querySelectorAll('.rtab').forEach(function(x){ x.onclick=function(){ showTab(x.getAttribute('data-t')); }; });
-  $('reader-back').onclick = function(){ closeReader(); };
-  $('reader-close').onclick = function(){ closeReader(); };
+  $('reader-back').onclick = closeReader;
+  $('reader-close').onclick = closeReader;
   $('reader-dl').onclick = function(){ downloadMd(d); };
   showTab('Document');
   ov.classList.add('open');
-  rbody.scrollTop = 0;
+  rd.scrollTop = 0;
 }
 function closeReader(){ $('doc-overlay').classList.remove('open'); OMN.state.curDoc=null; }
 function renderDocTab(rbody,d){
@@ -210,7 +201,6 @@ function renderDocTab(rbody,d){
   bar.style.cssText='display:flex;gap:6px;margin-bottom:18px;flex-wrap:wrap;';
   var speak = mkBtn('🔊 Read aloud','primary');
   speak.onclick=function(){ OMN.speak(d.docno); };
-  var mk spokenVar = null; // placeholder removed
   bar.appendChild(speak);
   var openOrig = mkBtn('☁ Open original');
   openOrig.onclick=function(){ if(d.url) window.open(d.url,'_blank'); else OMN.toast('No stored original — it may still be uploading or failed.'); };
@@ -226,12 +216,12 @@ function renderDocTab(rbody,d){
     f.src = d.url; rbody.appendChild(f);
   } else {
     var em = document.createElement('div'); em.className='empty';
-    em.innerHTML = 'No extracted text yet.<br><span style="font-size:12px;">If this is a PDF, close and reopen the doc to retry extraction, or use “Open original”.</span>';
+    em.innerHTML = 'No extracted text yet.<br><span style="font-size:12px;">If this is a PDF, close and reopen the doc to retry extraction, or use Open original.</span>';
     rbody.appendChild(em);
   }
 }
 function renderNotesTab(rbody,d){
-  rbody.appendChild(label('My notes on this document (auto-saves)'));
+  rbody.appendChild(mLabel('My notes on this document (auto-saves)'));
   var ta = document.createElement('textarea'); ta.className='ta'; ta.style.minHeight='220px'; ta.value = d.notes||'';
   ta.oninput = function(){ d.notes = ta.value; clearTimeout(ta._t); ta._t=setTimeout(function(){ OMN.persistDocs(); },1200); };
   rbody.appendChild(ta);
@@ -240,10 +230,13 @@ function renderNotesTab(rbody,d){
   rbody.appendChild(sub);
 }
 function renderSummaryTab(rbody,d){
+  rbody.innerHTML = '';
   if(d.summary){
-    rbody.innerHTML = '<div style="white-space:pre-wrap;font-size:14px;line-height:1.7;">'+esc(d.summary)+'</div>';
+    var pv = document.createElement('div'); pv.style.cssText='white-space:pre-wrap;font-size:14px;line-height:1.7;'; pv.textContent = d.summary; rbody.appendChild(pv);
   } else {
-    rbody.innerHTML = '<div class="empty">No AI summary yet.<br><span style="font-size:12px;">Summaries are generated from the extracted text — paste the doc into your assistant of choice and save the result here via “Paste as summary”.</span></div>';
+    var em = document.createElement('div'); em.className='empty';
+    em.innerHTML = 'No AI summary yet.<br><span style="font-size:12px;">Paste the doc into your assistant of choice, then save its bullets here.</span>';
+    rbody.appendChild(em);
   }
   var pb = mkBtn('Paste as summary');
   pb.onclick=function(){
@@ -283,7 +276,7 @@ function renderDetailsTab(rbody,d){
 }
 function splitCsv(v){ return v.split(',').map(function(x){return x.trim();}).filter(Boolean); }
 
-/* ---------- Read aloud: Web Speech, chunked; marks doc as spoken ---------- */
+/* ---------- Read aloud ---------- */
 OMN.speak = function(docno){
   var d = OMN.state.docs.find(function(x){ return x.docno===docno; });
   if(!d){ OMN.toast('Not found: '+docno); return; }
@@ -304,7 +297,7 @@ OMN.speak = function(docno){
   OMN.toast('Reading '+docno+' aloud — “■ Stop reading” to halt.');
 };
 
-/* ---------- Search (full text across extracted content, notes, titles) ---------- */
+/* ---------- Search ---------- */
 function runSearch(q){
   var body = $('main-body'); if(!body) return;
   body.innerHTML='';
@@ -324,7 +317,7 @@ function runSearch(q){
   if(!hits) body.innerHTML='<div class="empty">No documents match “'+esc(q)+'”.</div>';
 }
 
-/* ---------- .md export with YAML front matter ---------- */
+/* ---------- .md export ---------- */
 function frontMatter(d){
   var y = '---\n';
   y += 'docno: '+d.docno+'\n';
@@ -349,6 +342,7 @@ function downloadMd(d){
 function safeName(s){ return String(s).replace(/[<>:"/\\|?*]/g,'-').slice(0,80); }
 
 /* ---------- Modal helpers ---------- */
+function closeModal(bx){ var ov = bx && bx.closest('.overlay'); if(ov) ov.remove(); }
 function modalBase(title){
   var ov=document.createElement('div');
   ov.className='overlay open';
@@ -357,25 +351,24 @@ function modalBase(title){
   bx.style.cssText='background:var(--elev);border:1px solid var(--border);border-radius:12px;padding:20px 22px;width:min(440px,94vw);max-height:86vh;overflow-y:auto;';
   var h=document.createElement('h3'); h.textContent=title; h.style.cssText='margin:0 0 12px;font-size:15px;';
   bx.appendChild(h); ov.appendChild(bx); document.body.appendChild(ov);
-  ov._bx = bx; return bx;
+  return bx;
 }
-function cancelBtn(ov){
+function cancelBtn(bx){
   var b=document.createElement('button'); b.className='btn'; b.textContent='Cancel';
-  b.onclick=function(){ ov.closest('.overlay').remove(); }; return b;
+  b.onclick=function(){ closeModal(bx); }; return b;
 }
-function label(txt){ var l=document.createElement('div'); l.textContent=txt; l.style.cssText='font-size:11px;font-weight:700;text-transform:uppercase;color:var(--muted);margin:10px 0 4px;'; return l; }
+function mLabel(txt){ var l=document.createElement('div'); l.textContent=txt; l.style.cssText='font-size:11px;font-weight:700;text-transform:uppercase;color:var(--muted);margin:10px 0 4px;'; return l; }
 function mkBtn(txt,cls){ var b=document.createElement('button'); b.className='btn '+(cls||''); b.textContent=txt; return b; }
 function promptModal(title, lab, initial, onOk){
-  var ov=document.createElement('div'); ov.className='overlay open'; ov.style.alignItems='center'; ov.style.padding='20px';
-  var bx=document.createElement('div'); bx.style.cssText='background:var(--elev);border:1px solid var(--border);border-radius:12px;padding:20px 22px;width:min(400px,94vw);';
-  bx.appendChild(label(lab));
+  var bx = modalBase(title);
+  bx.appendChild(mLabel(lab));
   var ip=document.createElement('input'); ip.className='inp'; ip.value=initial||''; bx.appendChild(ip);
   var row=document.createElement('div'); row.style.cssText='display:flex;gap:8px;justify-content:flex-end;margin-top:12px;';
   row.appendChild(cancelBtn(bx));
   var ok=document.createElement('button'); ok.className='btn primary'; ok.textContent='Save';
-  ok.onclick=function(){ var v=ip.value.trim(); if(!v){ ip.focus(); return; } ov.remove(); onOk(v); };
+  ok.onclick=function(){ var v=ip.value.trim(); if(!v){ ip.focus(); return; } closeModal(bx); onOk(v); };
   ip.onkeydown=function(e){ if(e.key==='Enter') ok.click(); };
-  row.appendChild(ok); bx.appendChild(row); ov.appendChild(bx); document.body.appendChild(ov);
+  row.appendChild(ok); bx.appendChild(row);
   setTimeout(function(){ ip.focus(); },50);
 }
 
@@ -392,8 +385,8 @@ document.addEventListener('DOMContentLoaded', function(){
   $('tree-q').oninput = renderTree;
   $('tts-stop').onclick = function(){ window.speechSynthesis && window.speechSynthesis.cancel(); this.style.display='none'; };
   $('doc-overlay').onclick = function(e){ if(e.target===this) closeReader(); };
-  var es = document.createElement('button'); es.className='edit-toggle'; es.textContent='🔍'; es.title='Search all documents';
-  es.onclick=function(){ var q=prompt('Search every document (titles, text, notes, summaries):'); if(q) runSearch(q); };
-  es.style.left='16px'; es.style.right='auto';
-  document.body.appendChild(es);
+  var sb = document.createElement('button'); sb.className='edit-toggle'; sb.textContent='🔍'; sb.title='Search all documents';
+  sb.onclick=function(){ var q=prompt('Search every document (titles, text, notes, summaries):'); if(q) runSearch(q); };
+  sb.style.left='16px'; sb.style.right='auto';
+  document.body.appendChild(sb);
 });
