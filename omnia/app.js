@@ -1,11 +1,10 @@
-/* Omnia core — v20261212b. Light theme. Docs-first rebuild of Study Hub + Knowledge Base. */
+/* Omnia core — v20261212c. Light theme. Docs-first rebuild of Study Hub + Knowledge Base. */
 var OMN = (function(){
 'use strict';
 var WORKER = 'https://prism.identitypartners.uk';
-var K = { docs:'omnia:docs', sections:'omnia:sections', counter:'omnia:counter' };
-var state = { sections:[], docs:[], curSection:null, curDoc:null, cacheKey:null };
+var K = { docs:'omnia:docs', sections:'omnia:sections' };
+var state = { sections:[], docs:[], curSection:null, curSub:null, curDoc:null, cacheKey:null };
 
-/* ---------- API layer: same-origin first, worker fallback, NEVER silent ---------- */
 function api(method, path, body){
   var opts = { method: method, headers:{'Content-Type':'application/json'} };
   if (body) opts.body = JSON.stringify(body);
@@ -38,7 +37,6 @@ function toast(msg){
   clearTimeout(t._t); t._t = setTimeout(function(){ t.style.display='none'; }, 2600);
 }
 
-/* ---------- Local persistence (works fully offline; KV sync is additive) ---------- */
 function saveLocal(){
   try{
     localStorage.setItem(K.docs, JSON.stringify(state.docs));
@@ -52,13 +50,12 @@ function loadLocal(){
   }catch(e){ state.docs=[]; state.sections=null; }
 }
 
-/* ---------- Defaults (built once, then yours to edit/delete — breathable) ---------- */
 function uid(pfx){ return pfx+'-'+Date.now()+'-'+Math.random().toString(36).slice(2,5); }
 function defaultSections(){
   function grp(name){ return {id:uid('sub'), name:name, kind:'group', docs:[]}; }
   function sec(name, icon, subs){ return { id:uid('sec'), name:name, icon:icon, subs:subs, docs:[] }; }
   return [
-    sec('Methodology','✅🔬'[1]||'🔬',[grp('Taught'),grp('Reflections'),grp('Research Proposal'),grp('Spec, examples, mark scheme')]),
+    sec('Methodology','🔬',[grp('Taught'),grp('Reflections'),grp('Research Proposal'),grp('Spec, examples, mark scheme')]),
     sec('Quantitative Research Methods','📊',[grp('Taught'),grp('MSD1 Part One — Literature Review'),grp('MSD1 Part Two — Content Analysis'),grp('MSD1 Spec, examples, mark scheme')]),
     sec('Dissertation','🎓',[grp('Planning'),grp('Abstract'),grp('Literature Review'),grp('Appendices / Data Sets')]),
     sec('SJ conceptual work','🧠',[grp('EVP'),grp('Allocated Alienation'),grp('Zemiagenesis / Zemiogenesis / Zemiosynthesis')]),
@@ -67,7 +64,6 @@ function defaultSections(){
   ];
 }
 
-/* ---------- Boot ---------- */
 function boot(){
   loadLocal();
   api('GET','/api/kv/get?key='+encodeURIComponent(K.sections)+'&t='+Date.now())
@@ -87,28 +83,24 @@ function boot(){
 function persistSections(){ saveLocal(); api('POST','/api/kv/set',{key:K.sections,value:JSON.stringify(state.sections)}).catch(function(){}); }
 function persistDocs(msg){ saveLocal(); api('POST','/api/kv/set',{key:K.docs,value:JSON.stringify(state.docs)}).catch(function(){}); if(msg) toast(msg); }
 
-/* ---------- Doc numbers ---------- */
 function nextDocno(){
   var n = 1;
   state.docs.forEach(function(d){ if(d.docno){ var m=/OMN-(\d+)/.exec(d.docno); if(m) n=Math.max(n,parseInt(m[1],10)+1); } });
   return 'OMN-' + String(n).padStart(3,'0');
 }
 
-/* ---------- Harvard auto-populate (authorless format; edit after) ---------- */
 function harvardFrom(fileName, isWeb, url){
   var base = String(fileName||'Untitled').replace(/\.[^.]+$/,'').replace(/[_.]+/g,' ');
   var yr = new Date().getFullYear();
-  if(isWeb && url){ try{ var h=new URL(url).hostname.replace(/^www\./,''); return base+' ('+yr+') Available at: '+url+' (Accessed: '+new Date().toLocaleDateString('en-GB')+')'; }catch(e){} }
+  if(isWeb && url){ try{ new URL(url).hostname; return base+' ('+yr+') Available at: '+url+' (Accessed: '+new Date().toLocaleDateString('en-GB')+')'; }catch(e){} }
   return base+' ('+yr+')';
 }
 
-/* ---------- Upload ---------- */
 function upload(file, sectionId, opts){
   opts = opts || {};
   var docno = nextDocno();
-  var doctype = opts.doctype || 'Source';
   var doc = {
-    docno: docno, title: opts.title || file.name || 'Untitled', doctype: doctype,
+    docno: docno, title: opts.title || file.name || 'Untitled', doctype: opts.doctype || 'Source',
     harvard: opts.harvard || harvardFrom(file.name||docno, false, null),
     tags: [], groups: [], series: [], links: [],
     section: sectionId, added: new Date().toISOString(),
@@ -116,15 +108,13 @@ function upload(file, sectionId, opts){
     url: null, contentMd: null, notes: '', summary: null, spoken: false
   };
   state.docs.push(doc); persistDocs('Stored '+docno+' locally');
-  if(typeof renderMain==='function') renderMain();
   var reader = new FileReader();
   reader.onload = function(e){
     var b64 = (e.target.result||'').split(',')[1];
     var r2Key = 'omnia/' + docno + '/' + (file.name||'file');
-    doc._b64 = b64;
     api('POST','/api/r2/upload',{key:r2Key,content:b64,mimeType:doc.mimeType,fileName:file.name})
       .then(function(d){ if(d && d.url){ doc.url=d.url; doc.r2Key=r2Key; persistDocs('Uploaded '+docno+' ✓'); }
-        else err('Upload of '+file.name+' failed: '+(d&&d.error||'unknown')+'. The file is kept locally; retry by reopening the doc.'); })
+        else err('Upload of '+file.name+' failed: '+(d&&d.error||'unknown')+'. The file is kept locally; reopen the doc to retry extraction.'); })
       .catch(function(){})
       .then(function(){ return extractText(doc, b64); })
       .then(function(text){
@@ -142,7 +132,6 @@ function guessMime(n){
   var e=(String(n).split('.').pop()||'').toLowerCase();
   return {pdf:'application/pdf',docx:'application/vnd.openxmlformats-officedocument.wordprocessingml.document',txt:'text/plain',md:'text/markdown',csv:'text/csv'}[e]||'application/octet-stream';
 }
-/* pdf.js text extraction (loaded lazily from CDN; txt/md read inline) */
 var pdfjsReady = null;
 function loadPdfJs(){
   if(pdfjsReady) return pdfjsReady;
@@ -174,7 +163,7 @@ function extractText(doc, b64){
             var last=null, line='';
             tc.items.forEach(function(it){
               if(last!==null && Math.abs(it.transform[5]-last)>2){ out.push(line); line=''; }
-              line += it.str; if(it.str&&it.hasEEOL){} if(it.hasEOL){ out.push(line); line=''; }
+              line += it.str; if(it.hasEOL){ out.push(line); line=''; }
               last = it.transform[5];
             });
             if(line) out.push(line); out.push('');
@@ -186,7 +175,6 @@ function extractText(doc, b64){
   }).catch(function(e){ info('PDF text extraction unavailable ('+e.message+').'); return null; });
 }
 
-/* ---------- Import from old Study Hub ---------- */
 function importLegacy(){
   try{
     var mods = JSON.parse(localStorage.getItem('study:modules')||'[]');
@@ -203,7 +191,9 @@ function importLegacy(){
     var secs=state.sections;
     if(!secs.some(function(s){return s.id==='secImported';})) secs.push({id:'secImported',name:'Imported from Study Hub',icon:'📦',subs:[],docs:[]});
     state.docs = state.docs.concat(imp); persistDocs('Imported '+imp.length+' docs');
-    persistSections(); renderTree(); renderMain();
+    var importedSec = secs.find(function(s){return s.id==='secImported';});
+    if(importedSec){ importedSec.docs = importedSec.docs||[]; imp.forEach(function(d){ importedSec.docs.push(d.docno); }); persistSections(); }
+    renderTree(); renderMain();
     toast('Imported '+imp.length+' documents from Study Hub ✓');
   }catch(e){ err('Import failed: '+e.message); }
 }
