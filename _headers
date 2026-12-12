@@ -1,9 +1,12 @@
 /*
-  Cache-Control: no-store, no-cache, must-revalidate, max-age=0
-  Pragma: no-cache
-
-/*.html
-  Cache-Control: no-store, no-cache, must-revalidate, max-age=0
-
-/shared/*
-  Cache-Control: no-store, no-cache, must-revalidate, max-age=0
+  CORS allow-all for the Prism API.
+  Fixes: cross-origin /api/* calls from arch.identitypartners.uk (Argentica's static Pages zone)
+  to prism.identitypartners.uk (the Worker zone) were being blocked by the browser.
+  This is safe because the API does not use cookies (session-free KV/R2/D1).
+  Apply to: /api/*
+*/
+/api/*
+  Access-Control-Allow-Origin: *
+  Access-Control-Allow-Methods: GET, POST, PUT, PATCH, DELETE, OPTIONS
+  Access-Control-Allow-Headers: Content-Type, Authorization
+  Access-Control-Max-Age: 86400
