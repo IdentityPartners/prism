@@ -1,0 +1,102 @@
+<!DOCTYPE html>
+<html lang="en-GB">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Omnia — Argentica</title>
+<link rel="icon" type="image/svg+xml" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='6' fill='%230f6b5f'/%3E%3Ccircle cx='11' cy='11' r='6' fill='%23fbf9f4'/%3E%3Ccircle cx='21' cy='21' r='6' fill='%23fbf9f4'/%3C/svg%3E">
+<style>
+:root{--bg:#fbf9f4;--fg:#2a2420;--muted:#8a8078;--border:#e6dfd3;--elev:#ffffff;--accent:#0f6b5f;--accent-l:#e2f0ee;--danger:#c2413a;--sunken:#f1ece2;}
+*{box-sizing:border-box;}
+body{margin:0;font-family:'Segoe UI',system-ui,sans-serif;background:var(--bg);color:var(--fg);font-size:15px;}
+a{color:var(--accent);}
+.omn-shell{display:flex;height:100vh;overflow:hidden;}
+.omn-tree{width:290px;flex-shrink:0;border-right:1px solid var(--border);background:var(--elev);display:flex;flex-direction:column;overflow:hidden;}
+.omn-tree-hdr{padding:12px 14px;border-bottom:1px solid var(--border);display:flex;align-items:center;justify-content:space-between;}
+.omn-tree-hdr h2{font-size:15px;margin:0;}
+.omn-tree-search{padding:8px 12px;border-bottom:1px solid var(--border);}
+.omn-tree-search input{width:100%;padding:6px 10px;border:1px solid var(--border);border-radius:6px;font-size:13px;font-family:inherit;background:var(--bg);color:var(--fg);}
+.omn-tree-body{flex:1;overflow-y:auto;padding:8px;}
+.sec-item{padding:7px 10px;border-radius:7px;cursor:pointer;font-size:13.5px;font-weight:700;display:flex;align-items:center;gap:7px;margin-bottom:2px;}
+.sec-item:hover{background:var(--sunken);}
+.sec-item.active{background:var(--accent-l);color:var(--accent);}
+.sub-item{padding:5px 10px 5px 30px;border-radius:6px;cursor:pointer;font-size:12.5px;color:var(--muted);display:flex;align-items:center;gap:6px;overflow:hidden;}
+.sub-item:hover{background:var(--sunken);}
+.sub-item.active{background:var(--accent);color:#fff;}
+.sub-item .cnt{margin-left:auto;font-size:10px;background:var(--sunken);padding:1px 6px;border-radius:8px;flex-shrink:0;}
+.sub-item.active .cnt{background:rgba(255,255,255,.25);}
+.omn-main{flex:1;display:flex;flex-direction:column;overflow:hidden;min-width:0;}
+.omn-hdr{padding:10px 18px;border-bottom:1px solid var(--border);background:var(--elev);display:flex;align-items:center;gap:10px;flex-shrink:0;}
+.crumb{font-size:12px;color:var(--muted);}
+.omn-hdr h1{font-size:17px;margin:0;flex:1;}
+.btn{padding:6px 14px;border:1px solid var(--border);border-radius:6px;cursor:pointer;font-size:13px;font-family:inherit;background:var(--elev);color:var(--fg);}
+.btn:hover{border-color:var(--accent);color:var(--accent);}
+.btn.primary{background:var(--accent);color:#fff;border-color:var(--accent);font-weight:600;}
+.btn.small{padding:3px 9px;font-size:11.5px;}
+.btn.danger{border-color:var(--danger);color:var(--danger);}
+.omn-body{flex:1;overflow-y:auto;padding:18px;}
+.doc-list-item{display:flex;gap:12px;padding:11px 14px;border:1px solid var(--border);border-radius:9px;margin-bottom:7px;background:var(--elev);cursor:pointer;align-items:center;}
+.doc-list-item:hover{border-color:var(--accent);}
+.docno{font-family:Consolas,monospace;font-size:11px;color:var(--accent);background:var(--accent-l);padding:2px 7px;border-radius:6px;flex-shrink:0;}
+.doc-t{font-size:13.5px;font-weight:600;flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;}
+.doctype-chip{font-size:10px;padding:2px 8px;border-radius:8px;background:var(--sunken);color:var(--muted);flex-shrink:0;}
+.upload-zone{border:2px dashed var(--border);border-radius:10px;padding:22px;text-align:center;cursor:pointer;margin-bottom:12px;}
+.upload-zone.drag{border-color:var(--accent);background:var(--accent-l);}
+.banner{padding:8px 14px;font-size:12.5px;display:none;}
+.banner.err{background:#fdeceb;color:var(--danger);border-bottom:1px solid var(--danger);}
+.banner.info{background:var(--accent-l);color:var(--accent);border-bottom:1px solid var(--accent);}
+.banner.show{display:block;}
+.overlay{position:fixed;inset:0;background:rgba(42,36,32,.38);z-index:500;display:none;}
+.overlay.open{display:flex;justify-content:center;}
+.reader{background:var(--bg);width:min(880px,96vw);height:100%;overflow-y:auto;display:flex;flex-direction:column;box-shadow:-8px 0 32px rgba(0,0,0,.18);}
+.reader-hdr{padding:12px 26px;background:var(--elev);border-bottom:1px solid var(--border);position:sticky;top:0;z-index:5;flex-shrink:0;}
+.reader-tabs{display:flex;gap:2px;padding:0 26px;background:var(--elev);border-bottom:1px solid var(--border);position:sticky;top:56px;z-index:4;flex-shrink:0;}
+.rtab{padding:8px 14px;font-size:13px;font-weight:600;cursor:pointer;border-bottom:2px solid transparent;color:var(--muted);}
+.rtab.active{border-bottom-color:var(--accent);color:var(--accent);}
+.reader-body{flex:1;padding:38px 48px 80px;line-height:1.75;}
+.reader-body h1,.reader-body h2{color:var(--fg);}
+.meta-grid{display:grid;grid-template-columns:150px 1fr;gap:8px 14px;font-size:13px;align-items:start;}
+.meta-grid label{color:var(--muted);font-weight:600;padding-top:6px;}
+.inp,.ta,.sel{width:100%;padding:7px 10px;border:1px solid var(--border);border-radius:6px;font-size:13px;font-family:inherit;background:var(--elev);color:var(--fg);}
+.ta{resize:vertical;min-height:70px;line-height:1.6;}
+.toast{position:fixed;bottom:22px;left:50%;transform:translateX(-50%);background:var(--fg);color:#fff;padding:9px 18px;border-radius:8px;font-size:13px;z-index:900;display:none;max-width:80vw;}
+.edit-tools{display:none;gap:4px;flex-shrink:0;}
+body.edit-on .edit-tools{display:inline-flex;}
+.edit-toggle{position:fixed;top:12px;right:16px;z-index:420;padding:5px 12px;border-radius:999px;border:1px solid var(--border);background:var(--elev);cursor:pointer;font-size:12px;font-family:inherit;font-weight:600;box-shadow:0 2px 8px rgba(0,0,0,.08);}
+.edit-toggle.on{background:var(--danger);color:#fff;border-color:var(--danger);}
+.empty{padding:60px 20px;text-align:center;color:var(--muted);font-size:14px;}
+.search-hit{padding:9px 12px;border:1px solid var(--border);border-radius:8px;margin-bottom:6px;background:var(--elev);cursor:pointer;font-size:12.5px;}
+.search-hit b{font-size:13px;}
+.search-hit .ex{color:var(--muted);margin-top:3px;}
+.tts-note{font-size:12px;color:var(--muted);}
+</style>
+</head>
+<body>
+<div class="omn-shell">
+  <div class="omn-tree">
+    <div class="omn-tree-hdr"><h2>📚 Omnia</h2><button class="btn small primary" id="add-sec-btn">+ Section</button></div>
+    <div class="omn-tree-search"><input type="text" id="tree-q" placeholder="Filter sections…"></div>
+    <div class="omn-tree-body" id="tree-body"></div>
+  </div>
+  <div class="omn-main">
+    <div class="banner err" id="err-banner"></div>
+    <div class="banner info" id="info-banner"></div>
+    <div class="omn-hdr">
+      <span class="crumb" id="crumb">Omnia</span>
+      <h1 id="main-title">Select a section</h1>
+      <button class="btn small" id="tts-stop" style="display:none;">■ Stop reading</button>
+      <span style="display:flex;gap:6px;">
+        <button class="btn small primary" id="add-doc-btn">+ Document</button>
+        <button class="btn small" id="paste-btn">Paste text</button>
+      </span>
+    </div>
+    <div class="omn-body" id="main-body"><div class="empty">Pick a section, or use the tree filter.</div></div>
+  </div>
+</div>
+<div class="overlay" id="doc-overlay"><div class="reader" id="reader"></div></div>
+<button class="edit-toggle" id="edit-toggle">✏ Edit</button>
+<div class="toast" id="toast"></div>
+<script src="/omnia/app.js?v=20261212a"></script>
+<script>OMN.cacheCheck('20261212a');</script>
+</body>
+</html>
