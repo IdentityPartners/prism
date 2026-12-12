@@ -1,4 +1,4 @@
-/* Omnia core — v20261212a. Light theme. Docs-first rebuild of Study Hub + Knowledge Base. */
+/* Omnia core — v20261212b. Light theme. Docs-first rebuild of Study Hub + Knowledge Base. */
 var OMN = (function(){
 'use strict';
 var WORKER = 'https://prism.identitypartners.uk';
@@ -53,23 +53,21 @@ function loadLocal(){
 }
 
 /* ---------- Defaults (built once, then yours to edit/delete — breathable) ---------- */
+function uid(pfx){ return pfx+'-'+Date.now()+'-'+Math.random().toString(36).slice(2,5); }
 function defaultSections(){
-  function wk(n){ var o={id:'s-'+n+'-'+Date.now()+'-'+Math.random().toString(36).slice(2,5), name:n, kind:'week', docs:[]}; return o; }
-  function sec(name, icon, subs){
-    return { id:'sec-'+name.replace(/[^a-z]/gi,'')+'-'+Date.now()+'-'+Math.random().toString(36).slice(2,5),
-             name:name, icon:icon, subs:subs, docs:[] };
-  }
+  function grp(name){ return {id:uid('sub'), name:name, kind:'group', docs:[]}; }
+  function sec(name, icon, subs){ return { id:uid('sec'), name:name, icon:icon, subs:subs, docs:[] }; }
   return [
-    sec('Methodology','🔬',[{id:'sub-taught',name:'Taught',kind:'group',docs:[]},{id:'sub-meth-refl',name:'Reflections',kind:'group',docs:[]},{id:'sub-meth-prop',name:'Research Proposal',kind:'group',docs:[]},{id:'sub-meth-spec',name:'Spec, examples, mark scheme',kind:'group',docs:[]}]),
-    sec('Quantitative Research Methods','📊',[{id:'sub-qr-taught',name:'Taught',kind:'group',docs:[]},{id:'sub-msd1-p1',name:'MSD1 Part One — Literature Review',kind:'group',docs:[]},{id:'sub-msd1-p2',name:'MSD1 Part Two — Content Analysis',kind:'group',docs:[]},{id:'sub-msd1-spec',name:'MSD1 Spec, examples, mark scheme',kind:'group',docs:[]}]),
-    sec('Dissertation','🎓',[{id:'sub-planning',name:'Planning',kind:'group',docs:[]},{id:'sub-abstract',name:'Abstract',kind:'group',docs:[]},{id:'sub-litrev',name:'Literature Review',kind:'group',docs:[]},{{id:'sub-append',name:'Appendices / Data Sets',kind:'group',docs:[]}}]),
-    sec('SJ conceptual work','🧠',[{id:'sub-evp',name:'EVP',kind:'group',docs:[]},{id:'sub-aa',name:'Allocated Alienation',kind:'group',docs:[]},{id:'sub-zemio',name:'Zemiagenesis / Zemiogenesis / Zemiosynthesis',kind:'group',docs:[]}]),
-    sec('PhD','📖',[{id:'sub-phd-plan',name:'Planning',kind:'group',docs:[]},{id:'sub-phd-res',name:'Resources',kind:'group',docs:[]}]),
+    sec('Methodology','✅🔬'[1]||'🔬',[grp('Taught'),grp('Reflections'),grp('Research Proposal'),grp('Spec, examples, mark scheme')]),
+    sec('Quantitative Research Methods','📊',[grp('Taught'),grp('MSD1 Part One — Literature Review'),grp('MSD1 Part Two — Content Analysis'),grp('MSD1 Spec, examples, mark scheme')]),
+    sec('Dissertation','🎓',[grp('Planning'),grp('Abstract'),grp('Literature Review'),grp('Appendices / Data Sets')]),
+    sec('SJ conceptual work','🧠',[grp('EVP'),grp('Allocated Alienation'),grp('Zemiagenesis / Zemiogenesis / Zemiosynthesis')]),
+    sec('PhD','📖',[grp('Planning'),grp('Resources')]),
     sec('Imported chats','💬',[])
   ];
 }
 
-/* ---------- Boot ----------
+/* ---------- Boot ---------- */
 function boot(){
   loadLocal();
   api('GET','/api/kv/get?key='+encodeURIComponent(K.sections)+'&t='+Date.now())
@@ -82,13 +80,12 @@ function boot(){
         .then(function(){
           if(!state.sections || !state.sections.length){ state.sections = defaultSections(); persistSections(); }
           renderTree(); renderMain();
-          if(location.protocol!=='https:'||true) info('Omnia '+(state.docs.length)+' documents loaded.');
+          info(state.docs.length + ' documents loaded.');
         });
     });
 }
 function persistSections(){ saveLocal(); api('POST','/api/kv/set',{key:K.sections,value:JSON.stringify(state.sections)}).catch(function(){}); }
-function persistDocs(msg){ saveLocal(); api('POST','/api/kv/set',{key:K.docs,value:JSON.stringify(stripHeavy(state.docs))}).catch(function(){}); if(msg) toast(msg); }
-function stripHeavy(docs){ return docs.map(function(d){ var c=Object.assign({},d); if(c._b64) c._b64=undefined; return c; }); }
+function persistDocs(msg){ saveLocal(); api('POST','/api/kv/set',{key:K.docs,value:JSON.stringify(state.docs)}).catch(function(){}); if(msg) toast(msg); }
 
 /* ---------- Doc numbers ---------- */
 function nextDocno(){
@@ -99,7 +96,7 @@ function nextDocno(){
 
 /* ---------- Harvard auto-populate (authorless format; edit after) ---------- */
 function harvardFrom(fileName, isWeb, url){
-  var base = fileName.replace(/\.[^.]+$/,'').replace(/[_.]+/g,' ');
+  var base = String(fileName||'Untitled').replace(/\.[^.]+$/,'').replace(/[_.]+/g,' ');
   var yr = new Date().getFullYear();
   if(isWeb && url){ try{ var h=new URL(url).hostname.replace(/^www\./,''); return base+' ('+yr+') Available at: '+url+' (Accessed: '+new Date().toLocaleDateString('en-GB')+')'; }catch(e){} }
   return base+' ('+yr+')';
@@ -119,7 +116,7 @@ function upload(file, sectionId, opts){
     url: null, contentMd: null, notes: '', summary: null, spoken: false
   };
   state.docs.push(doc); persistDocs('Stored '+docno+' locally');
-  renderMain();
+  if(typeof renderMain==='function') renderMain();
   var reader = new FileReader();
   reader.onload = function(e){
     var b64 = (e.target.result||'').split(',')[1];
@@ -142,7 +139,7 @@ function upload(file, sectionId, opts){
   reader.readAsDataURL(file);
 }
 function guessMime(n){
-  var e=(n.split('.').pop()||'').toLowerCase();
+  var e=(String(n).split('.').pop()||'').toLowerCase();
   return {pdf:'application/pdf',docx:'application/vnd.openxmlformats-officedocument.wordprocessingml.document',txt:'text/plain',md:'text/markdown',csv:'text/csv'}[e]||'application/octet-stream';
 }
 /* pdf.js text extraction (loaded lazily from CDN; txt/md read inline) */
@@ -177,7 +174,7 @@ function extractText(doc, b64){
             var last=null, line='';
             tc.items.forEach(function(it){
               if(last!==null && Math.abs(it.transform[5]-last)>2){ out.push(line); line=''; }
-              line += it.str; if(it.str&&it.hasEOL){ out.push(line); line=''; }
+              line += it.str; if(it.str&&it.hasEEOL){} if(it.hasEOL){ out.push(line); line=''; }
               last = it.transform[5];
             });
             if(line) out.push(line); out.push('');
