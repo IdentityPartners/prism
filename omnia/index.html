@@ -4,7 +4,7 @@
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
 <title>Omnia — Argentica</title>
-<link rel="icon" type="image/svg+xml" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='6' fill='%230f6b5f'/%3E%3Ccircle cx='11' cy='11' r='6' fill='%23fbf9f4'/%3E%3Ccircle cx='21' cy='21' r='6' fill='%23fbf9f4'/%3C/svg%3E">
+<link rel="icon" type="image/svg+xml" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='6' fill='%230f6b5f'/%3E%3Ccircle cx='11' cy='11' r='6' fill='%23fbf9f4'/%3E%3Ccircle cx='21' cy='21' r='6' fill='%23fbf9f4'/%3E%3C/svg%3E">
 <style>
 :root{--bg:#fbf9f4;--fg:#2a2420;--muted:#8a8078;--border:#e6dfd3;--elev:#ffffff;--accent:#0f6b5f;--accent-l:#e2f0ee;--danger:#c2413a;--sunken:#f1ece2;}
 *{box-sizing:border-box;}
@@ -54,14 +54,11 @@ a{color:var(--accent);}
 .rtab{padding:8px 14px;font-size:13px;font-weight:600;cursor:pointer;border-bottom:2px solid transparent;color:var(--muted);}
 .rtab.active{border-bottom-color:var(--accent);color:var(--accent);}
 .reader-body{flex:1;padding:38px 48px 80px;line-height:1.75;}
-.reader-body h1,.reader-body h2{color:var(--fg);}
 .meta-grid{display:grid;grid-template-columns:150px 1fr;gap:8px 14px;font-size:13px;align-items:start;}
 .meta-grid label{color:var(--muted);font-weight:600;padding-top:6px;}
 .inp,.ta,.sel{width:100%;padding:7px 10px;border:1px solid var(--border);border-radius:6px;font-size:13px;font-family:inherit;background:var(--elev);color:var(--fg);}
 .ta{resize:vertical;min-height:70px;line-height:1.6;}
 .toast{position:fixed;bottom:22px;left:50%;transform:translateX(-50%);background:var(--fg);color:#fff;padding:9px 18px;border-radius:8px;font-size:13px;z-index:900;display:none;max-width:80vw;}
-.edit-tools{display:none;gap:4px;flex-shrink:0;}
-body.edit-on .edit-tools{display:inline-flex;}
 .edit-toggle{position:fixed;top:12px;right:16px;z-index:420;padding:5px 12px;border-radius:999px;border:1px solid var(--border);background:var(--elev);cursor:pointer;font-size:12px;font-family:inherit;font-weight:600;box-shadow:0 2px 8px rgba(0,0,0,.08);}
 .edit-toggle.on{background:var(--danger);color:#fff;border-color:var(--danger);}
 .empty{padding:60px 20px;text-align:center;color:var(--muted);font-size:14px;}
@@ -96,7 +93,8 @@ body.edit-on .edit-tools{display:inline-flex;}
 <div class="overlay" id="doc-overlay"><div class="reader" id="reader"></div></div>
 <button class="edit-toggle" id="edit-toggle">✏ Edit</button>
 <div class="toast" id="toast"></div>
-<script src="/omnia/app.js?v=20261212a"></script>
-<script>OMN.cacheCheck('20261212a');</script>
+<script src="/omnia/app.js?v=20261212c"></script>
+<script src="/omnia/ui.js?v=20261212c"></script>
+<script>OMN.cacheCheck('20261212c');</script>
 </body>
 </html>
