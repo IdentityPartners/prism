@@ -1,9 +1,8 @@
-/* Omnia UI — v20261212b. Requires /omnia/app.js (OMN core). */
+/* Omnia UI v20261213b — adds doctype cards strip at top of section view; requires app.js */
 
 function $(id){ return document.getElementById(id); }
 function esc(s){ return String(s==null?'':s).replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;').replace(/"/g,'&quot;'); }
 
-/* ---------- Tree ---------- */
 function renderTree(){
   var body = $('tree-body'); if(!body) return;
   var q = ($('tree-q')&&$('tree-q').value||'').toLowerCase();
@@ -31,6 +30,10 @@ function renderTree(){
       body.appendChild(aw);
     }
   });
+  if(q && !body.children.length){
+    var nh = document.createElement('div'); nh.className='sub-item'; nh.textContent = 'No sections match this filter.';
+    body.appendChild(nh);
+  }
 }
 function selectSection(sec){
   OMN.state.curSection = sec; OMN.state.curSub = null;
@@ -57,7 +60,6 @@ function addGroup(sec){
   });
 }
 
-/* ---------- Main body ---------- */
 function renderMain(){
   var body = $('main-body'); if(!body) return;
   var sec = OMN.state.curSection;
@@ -66,6 +68,21 @@ function renderMain(){
   var docIds = inSub ? (inSub.docs||[]) : allSectionDocIds(sec);
   var docs = OMN.state.docs.filter(function(d){ return docIds.indexOf(d.docno)>=0; });
   body.innerHTML = '';
+  /* doctype cards strip */
+  if(docs.length){
+    var counts = {};
+    docs.forEach(function(d){ var t=d.doctype||'Source'; counts[t]=(counts[t]||0)+1; });
+    var cards = document.createElement('div'); cards.className='doc-cards';
+    Object.keys(counts).forEach(function(t){
+      var c = document.createElement('div'); c.className='doc-card';
+      c.innerHTML = '<div class="n">'+counts[t]+'</div><div class="l">'+esc(t)+'</div>';
+      cards.appendChild(c);
+    });
+    var tot = document.createElement('div'); tot.className='doc-card';
+    tot.innerHTML = '<div class="n">'+docs.length+'</div><div class="l">Total</div>';
+    cards.appendChild(tot);
+    body.appendChild(cards);
+  }
   var hdr = document.createElement('div');
   hdr.style.cssText='display:flex;justify-content:space-between;align-items:center;margin-bottom:10px;';
   hdr.innerHTML = '<span style="font-size:12px;color:var(--muted);">'+(inSub?esc(inSub.name):esc(sec.name))+' · '+docs.length+' document'+(docs.length===1?'':'s')+'</span>';
@@ -92,7 +109,6 @@ function docRow(d){
   return el;
 }
 
-/* ---------- Upload modal ---------- */
 var uploadCtx = null;
 function openUploadModal(){
   var sec = OMN.state.curSection; if(!sec){ OMN.toast('Pick a section first.'); return; }
@@ -116,7 +132,7 @@ function openUploadModal(){
   bx.appendChild(zone); bx.appendChild(fi);
   bx.appendChild(mLabel('Doc type'));
   var sel = document.createElement('select'); sel.className='sel';
-  ['Ess. Reading','Rec. Reading','Dataset','Source','Spec / Mark Scheme','Journal (mine)','Imported Chat'].forEach(function(t){
+  ['Ess. Reading','Rec. Reading','Dataset','Source','Spec / Mark Scheme','Journal (mine)','Imported Chat','Slides'].forEach(function(t){
     var o=document.createElement('option'); o.value=t; o.textContent=t; sel.appendChild(o);
   });
   bx.appendChild(sel);
@@ -160,7 +176,6 @@ function pasteModal(){
   row.appendChild(ok); bx.appendChild(row);
 }
 
-/* ---------- Reader ---------- */
 function openReader(d){
   OMN.state.curDoc = d;
   var ov = $('doc-overlay'); var rd = $('reader');
@@ -276,7 +291,6 @@ function renderDetailsTab(rbody,d){
 }
 function splitCsv(v){ return v.split(',').map(function(x){return x.trim();}).filter(Boolean); }
 
-/* ---------- Read aloud ---------- */
 OMN.speak = function(docno){
   var d = OMN.state.docs.find(function(x){ return x.docno===docno; });
   if(!d){ OMN.toast('Not found: '+docno); return; }
@@ -297,7 +311,6 @@ OMN.speak = function(docno){
   OMN.toast('Reading '+docno+' aloud — “■ Stop reading” to halt.');
 };
 
-/* ---------- Search ---------- */
 function runSearch(q){
   var body = $('main-body'); if(!body) return;
   body.innerHTML='';
@@ -317,7 +330,6 @@ function runSearch(q){
   if(!hits) body.innerHTML='<div class="empty">No documents match “'+esc(q)+'”.</div>';
 }
 
-/* ---------- .md export ---------- */
 function frontMatter(d){
   var y = '---\n';
   y += 'docno: '+d.docno+'\n';
@@ -341,7 +353,6 @@ function downloadMd(d){
 }
 function safeName(s){ return String(s).replace(/[<>:"/\\|?*]/g,'-').slice(0,80); }
 
-/* ---------- Modal helpers ---------- */
 function closeModal(bx){ var ov = bx && bx.closest('.overlay'); if(ov) ov.remove(); }
 function modalBase(title){
   var ov=document.createElement('div');
@@ -372,7 +383,6 @@ function promptModal(title, lab, initial, onOk){
   setTimeout(function(){ ip.focus(); },50);
 }
 
-/* ---------- Wiring ---------- */
 document.addEventListener('DOMContentLoaded', function(){
   $('add-doc-btn').onclick = openUploadModal;
   $('paste-btn').onclick = pasteModal;
