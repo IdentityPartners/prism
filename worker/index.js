@@ -1793,7 +1793,27 @@ async function svgToPngUrl(svgUrl, env) {
     if (/\.png|\.jpe?g/i.test(svgUrl)) return svgUrl; // already raster
     const BLT = k(env, ['railway_browserless_token']) || '';
     const IO  = k(env, ['browserless','browserless_io_key','browserless_io','BROWSERLESS']) || '';
-    const fnEsm = `export default async ({ page, context }) => {
+    const fnEsm = `async function researchRunForCron(env, query) {
+  const out = [];
+  const q = String(query || '').trim();
+  if (!q) return out;
+  const seenT = new Set();
+  const push = (o) => { const t = (o.title || '').trim(); if (!t) return; const kk2 = t.toLowerCase(); if (seenT.has(kk2)) return; seenT.add(kk2); out.push(o); };
+  try {
+    const ss = await fetch('https://api.semanticscholar.org/graph/v1/paper/search?query=' + encodeURIComponent(q) + '&limit=20&fields=title,authors,year,abstract,externalIds,openAccessPdf,venue,publicationDate', { headers: { 'User-Agent': 'Argentica/1.0 Research (hello@identitypartners.uk)' } }).then(r => r.json());
+    (ss.data || []).forEach(p => push({ title: p.title, url: (p.openAccessPdf && p.openAccessPdf.url) || (p.externalIds && p.externalIds.DOI ? 'https://doi.org/' + p.externalIds.DOI : ('https://www.semanticscholar.org/paper/' + (p.paperId || ''))), source: 'semantic_scholar', authors: (p.authors || []).map(a => a.name).join(', '), year: p.year, date: p.publicationDate || '', content: (p.abstract || '').slice(0, 400), venue: p.venue || '' }));
+  } catch (e) {}
+  try {
+    const oa = await fetch('https://api.openalex.org/works?search=' + encodeURIComponent(q) + '&per-page=20&mailto=hello@identitypartners.uk').then(r => r.json());
+    (oa.results || []).forEach(w => push({ title: w.title, url: w.doi || (w.primary_location && w.primary_location.landing_page_url) || w.id, source: 'openalex', authors: (w.authorships || []).slice(0, 6).map(a => a.author && a.author.display_name).filter(Boolean).join(', '), year: w.publication_year, date: w.publication_date || '', content: '', venue: (w.primary_location && w.primary_location.source && w.primary_location.source.display_name) || '' }));
+  } catch (e) {}
+  try {
+    const cr = await fetch('https://api.crossref.org/works?query=' + encodeURIComponent(q) + '&rows=20&mailto=hello@identitypartners.uk').then(r => r.json());
+    (((cr.message || {}).items) || []).forEach(w => push({ title: (w.title || [])[0], url: w.URL, source: 'crossref', authors: (w.author || []).map(a => a.family || a.name).filter(Boolean).slice(0, 6).join(', '), year: (w.issued && w.issued['date-parts'] && w.issued['date-parts'][0] && w.issued['date-parts'][0][0]) || null, date: '', content: String(w.abstract || '').replace(/<[^>]+>/g, '').slice(0, 400), venue: (w['container-title'] || [])[0] || '' }));
+  } catch (e) {}
+  return out.slice(0, 60);
+}
+export default async ({ page, context }) => {
       await page.setViewport({ width: 1080, height: 1080, deviceScaleFactor: 1 });
       await page.goto(context.url, { waitUntil: 'networkidle0', timeout: 45000 });
       const shot = await page.screenshot({ type: 'png', encoding: 'base64' });
@@ -11755,26 +11775,6 @@ When asked to approve items, respond with the item IDs to approve. When asked to
         return json({ error: 'Not found', path }, 404, origin);
   },
 
-async function researchRunForCron(env, query) {
-  const out = [];
-  const q = String(query || '').trim();
-  if (!q) return out;
-  const seenT = new Set();
-  const push = (o) => { const t = (o.title || '').trim(); if (!t) return; const kk2 = t.toLowerCase(); if (seenT.has(kk2)) return; seenT.add(kk2); out.push(o); };
-  try {
-    const ss = await fetch('https://api.semanticscholar.org/graph/v1/paper/search?query=' + encodeURIComponent(q) + '&limit=20&fields=title,authors,year,abstract,externalIds,openAccessPdf,venue,publicationDate', { headers: { 'User-Agent': 'Argentica/1.0 Research (hello@identitypartners.uk)' } }).then(r => r.json());
-    (ss.data || []).forEach(p => push({ title: p.title, url: (p.openAccessPdf && p.openAccessPdf.url) || (p.externalIds && p.externalIds.DOI ? 'https://doi.org/' + p.externalIds.DOI : ('https://www.semanticscholar.org/paper/' + (p.paperId || ''))), source: 'semantic_scholar', authors: (p.authors || []).map(a => a.name).join(', '), year: p.year, date: p.publicationDate || '', content: (p.abstract || '').slice(0, 400), venue: p.venue || '' }));
-  } catch (e) {}
-  try {
-    const oa = await fetch('https://api.openalex.org/works?search=' + encodeURIComponent(q) + '&per-page=20&mailto=hello@identitypartners.uk').then(r => r.json());
-    (oa.results || []).forEach(w => push({ title: w.title, url: w.doi || (w.primary_location && w.primary_location.landing_page_url) || w.id, source: 'openalex', authors: (w.authorships || []).slice(0, 6).map(a => a.author && a.author.display_name).filter(Boolean).join(', '), year: w.publication_year, date: w.publication_date || '', content: '', venue: (w.primary_location && w.primary_location.source && w.primary_location.source.display_name) || '' }));
-  } catch (e) {}
-  try {
-    const cr = await fetch('https://api.crossref.org/works?query=' + encodeURIComponent(q) + '&rows=20&mailto=hello@identitypartners.uk').then(r => r.json());
-    (((cr.message || {}).items) || []).forEach(w => push({ title: (w.title || [])[0], url: w.URL, source: 'crossref', authors: (w.author || []).map(a => a.family || a.name).filter(Boolean).slice(0, 6).join(', '), year: (w.issued && w.issued['date-parts'] && w.issued['date-parts'][0] && w.issued['date-parts'][0][0]) || null, date: '', content: String(w.abstract || '').replace(/<[^>]+>/g, '').slice(0, 400), venue: (w['container-title'] || [])[0] || '' }));
-  } catch (e) {}
-  return out.slice(0, 60);
-}
   async scheduled(event, env, ctx) {
     ctx.waitUntil((async () => {
       try {
