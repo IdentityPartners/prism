@@ -75,8 +75,8 @@
     research: {
       nav: 'Research',
       tabs: [
-        { label: 'One-off search', href: '/argentica/research/', key: 'research' },
-        { label: 'Planned runs', href: '/argentica/research/runs/', key: 'runs' },
+        { label: 'Search', href: '/argentica/research/', key: 'research' },
+        { label: 'Scheduled runs', href: '/argentica/research/runs/', key: 'runs' },
         { label: 'Watching briefs', href: '/argentica/research/watching/', key: 'watching' }
       ]
     },
@@ -159,7 +159,7 @@
           (active ? ws.tabs.slice(1).map(t =>
             '<a href="' + t.href + '" style="padding-left:26px; font-size:12.5px;"' + (t.key === activeKey ? ' class="active"' : '') + '>' + t.label + '</a>'
           ).join('') : '');
-      }).join('').replace(/(<a href="[^"]+"[^>]*>)(Home|Chat|Study hub|One-off search|Canvas|Publishing|Email|Status|[^<>]{2,20})(<\/a>)/g, function (m, a, txt, z) { return a + '<span class="navlbl">' + txt + '</span>' + z; }) +
+      }).join('').replace(/(<a href="[^"]+"[^>]*>)(Chat|Search|Canvas|Publishing|Email|Status|[^<>]{2,20})(<\/a>)/g, function (m, a, txt, z) { return a + '<span class="navlbl">' + txt + '</span>' + z; }) +
       '</nav>' +
       '<div class="arg-theme-row">' +
         '<button data-theme-btn="brand" title="Identity Partners dawn/dusk brand pack">Dawn</button>' +
