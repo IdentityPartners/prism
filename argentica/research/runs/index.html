@@ -18,8 +18,8 @@
 <body>
 <div class="arg-page" data-key="runs">
   <div class="arg-pagehead">
-    <h1>Planned Runs</h1>
-    <div class="sub">Standing searches you run on demand: the boolean query, the cadence you intend, every result kept in history.</div>
+    <h1>Scheduled Runs</h1>
+    <div class="sub">Standing searches: the boolean query, the cadence you set, and everything kept in history. Scheduled runs are checked by the cron pipeline — the first run after 08:00 UTC, then at 13:00 and 20:00 UTC, so daily/weekly/monthly cadences are honoured automatically. Anything new is flagged here and sent as a Telegram alert.</div>
   </div>
 
   <div class="grid two">
@@ -41,8 +41,8 @@
     </div>
 
     <div class="card">
-      <h3>Saved runs</h3>
-      <div id="q-list"><div class="muted">Loading…</div></div>
+      <div class="spread"><h3 style="margin:0;">Saved runs</h3><button class="ghost small" id="q-checkall">Check all now</button></div>
+      <div id="q-list" style="margin-top:10px;"><div class="muted">Loading…</div></div>
     </div>
   </div>
 
@@ -67,6 +67,7 @@ async function loadQueries() {
       '<div class="spread"><strong>' + esc(q.name) + '</strong><span class="badge teal">' + esc(q.cadence || 'manual') + '</span></div>' +
       '<div class="kw mt">' + esc(q.keywords) + '</div>' +
       '<div class="muted" style="font-size:11px; margin-top:6px;">' + (q.lastRun ? 'last run ' + new Date(q.lastRun).toLocaleString('en-GB') + ' · ' + (q.lastResults || 0) + ' results' : 'never run') + '</div>' +
+      (q.newCount ? '<div class="badge green" style="margin-top:6px; display:inline-block;">' + q.newCount + ' new source' + (q.newCount === 1 ? '' : 's') + ' since last check</div><div class="muted" style="font-size:11px; margin-top:4px;">' + (q.newTitles || []).slice(0, 4).map(function(t){ return '\u2022 ' + esc(t); }).join('<br>') + '</div>' : '') +
       '<div class="row mt" style="gap:6px;">' +
       '<button class="small" onclick="runNow(\'' + esc(q.id) + '\')">Run now</button>' +
       '<button class="ghost small" onclick="delQuery(\'' + esc(q.id) + '\')">Delete</button>' +
@@ -96,7 +97,7 @@ window.delQuery = async id => {
 window.runNow = async id => {
   const box = document.getElementById('res-' + id);
   box.style.display = 'block';
-  box.innerHTML = '<div class="muted">Searching 30 scholarly sources…</div>';
+  box.innerHTML = '<div class="muted">Searching scholarly sources…</div>';
   try {
     const qd = await api('/research/keywords');
     const q = (qd.queries || []).find(x => x.id === id);
@@ -108,21 +109,30 @@ window.runNow = async id => {
       body: JSON.stringify({ queryId: id, keywords: kw, results: results.map(r => ({ title: r.title, url: r.url || r.link, source: r.source, date: r.date || r.published || '' })) }) });
     box.innerHTML = '<strong>' + results.length + ' results</strong>' +
       (results.slice(0, 8).map(r => '<div style="margin-top:8px; font-size:13px;"><a href="' + esc(r.url || r.link || '#') + '" target="_blank" rel="noopener">' + esc(r.title || '(untitled)') + '</a> <span class="muted" style="font-size:11px;">' + esc((r.source || '') + ' ' + (r.date || r.published || '')) + '</span></div>').join('') || '<div class="muted">Nothing found.</div>');
-    loadQueries(); loadRuns();
+    loadQueries(); window.loadRuns();
   } catch (e) { box.innerHTML = '<div class="muted">Run failed: ' + esc(e.message) + '</div>'; }
 };
 
-async function loadRuns() {
+window.loadRuns = async function() {
   const el = document.getElementById('run-list');
   try {
-    const d = await api('/research/runs');
+    const d = await api('/research/history');
     const runs = d.runs || [];
-    el.innerHTML = runs.slice(0, 10).map(r =>
-      '<div class="qr"><div class="spread"><span class="kw">' + esc(r.keywords.slice(0, 90)) + '</span><span class="muted" style="font-size:11px;">' + new Date(r.ranAt).toLocaleString('en-GB') + '</span></div>' +
-      '<div class="muted" style="font-size:12px; margin-top:4px;">' + (r.count || 0) + ' results kept in history.</div></div>'
+    el.innerHTML = runs.slice(0, 20).map(r =>
+      '<div class="qr"><div class="spread"><span class="kw">' + esc(String(r.query || '').slice(0, 90)) + '</span><span class="muted" style="font-size:11px;">' + new Date(r.ts).toLocaleString('en-GB') + '</span></div>' +
+      '<div class="muted" style="font-size:12px; margin-top:4px;">' + (r.count || 0) + ' results' + (r.kind && r.kind !== 'one-off' ? ' · <span class="badge teal">' + esc(r.kind) + '</span>' : '') + '</div></div>'
     ).join('') || '<div class="muted">No runs yet.</div>';
   } catch (e) { el.innerHTML = '<div class="muted">Could not load history.</div>'; }
-}
+};
+
+document.getElementById('q-checkall').addEventListener('click', async function() {
+  const d = await api('/research/keywords');
+  const qs = d.queries || [];
+  if (!qs.length) { ARG.toast('No saved runs to check.'); return; }
+  for (const q of qs) { await runNow(q.id); }
+  ARG.toast('Checked ' + qs.length + ' run' + (qs.length === 1 ? '' : 's') + '.');
+  loadQueries(); loadRuns();
+});
 
 loadQueries();
 loadRuns();
