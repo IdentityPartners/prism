@@ -11755,10 +11755,69 @@ When asked to approve items, respond with the item IDs to approve. When asked to
         return json({ error: 'Not found', path }, 404, origin);
   },
 
+async function researchRunForCron(env, query) {
+  const out = [];
+  const q = String(query || '').trim();
+  if (!q) return out;
+  const seenT = new Set();
+  const push = (o) => { const t = (o.title || '').trim(); if (!t) return; const kk2 = t.toLowerCase(); if (seenT.has(kk2)) return; seenT.add(kk2); out.push(o); };
+  try {
+    const ss = await fetch('https://api.semanticscholar.org/graph/v1/paper/search?query=' + encodeURIComponent(q) + '&limit=20&fields=title,authors,year,abstract,externalIds,openAccessPdf,venue,publicationDate', { headers: { 'User-Agent': 'Argentica/1.0 Research (hello@identitypartners.uk)' } }).then(r => r.json());
+    (ss.data || []).forEach(p => push({ title: p.title, url: (p.openAccessPdf && p.openAccessPdf.url) || (p.externalIds && p.externalIds.DOI ? 'https://doi.org/' + p.externalIds.DOI : ('https://www.semanticscholar.org/paper/' + (p.paperId || ''))), source: 'semantic_scholar', authors: (p.authors || []).map(a => a.name).join(', '), year: p.year, date: p.publicationDate || '', content: (p.abstract || '').slice(0, 400), venue: p.venue || '' }));
+  } catch (e) {}
+  try {
+    const oa = await fetch('https://api.openalex.org/works?search=' + encodeURIComponent(q) + '&per-page=20&mailto=hello@identitypartners.uk').then(r => r.json());
+    (oa.results || []).forEach(w => push({ title: w.title, url: w.doi || (w.primary_location && w.primary_location.landing_page_url) || w.id, source: 'openalex', authors: (w.authorships || []).slice(0, 6).map(a => a.author && a.author.display_name).filter(Boolean).join(', '), year: w.publication_year, date: w.publication_date || '', content: '', venue: (w.primary_location && w.primary_location.source && w.primary_location.source.display_name) || '' }));
+  } catch (e) {}
+  try {
+    const cr = await fetch('https://api.crossref.org/works?query=' + encodeURIComponent(q) + '&rows=20&mailto=hello@identitypartners.uk').then(r => r.json());
+    (((cr.message || {}).items) || []).forEach(w => push({ title: (w.title || [])[0], url: w.URL, source: 'crossref', authors: (w.author || []).map(a => a.family || a.name).filter(Boolean).slice(0, 6).join(', '), year: (w.issued && w.issued['date-parts'] && w.issued['date-parts'][0] && w.issued['date-parts'][0][0]) || null, date: '', content: String(w.abstract || '').replace(/<[^>]+>/g, '').slice(0, 400), venue: (w['container-title'] || [])[0] || '' }));
+  } catch (e) {}
+  return out.slice(0, 60);
+}
   async scheduled(event, env, ctx) {
     ctx.waitUntil((async () => {
       try {
         const hour = new Date().getUTCHours();
+        // â”€â”€ Planned research runs: cadence-driven, new-source alerts â”€â”€
+        try {
+          if (env.PRISM_KV) {
+            const qlist = await env.PRISM_KV.list({ prefix: 'research:query:' });
+            const SPAN = { daily: 86400000, weekly: 604800000, monthly: 2592000000 };
+            for (const kk of (qlist.keys || [])) {
+              let q = null;
+              try { q = await env.PRISM_KV.get(kk.name, 'json'); } catch (e) { continue; }
+              if (!q || !q.keywords || q.cadence === 'manual' || !SPAN[q.cadence]) continue;
+              const last = q.lastRun ? new Date(q.lastRun).getTime() : 0;
+              if (last && (Date.now() - last) < SPAN[q.cadence]) continue;
+              const res = await researchRunForCron(env, q.keywords);
+              if (!res.length) continue;
+              const seen = Array.isArray(q.seen) ? q.seen : [];
+              const seenSet = new Set(seen.map(u => String(u).replace(/[#?].*$/, '')));
+              const fresh = res.filter(r => { const u = String(r.url || r.title || '').replace(/[#?].*$/, ''); return u && !seenSet.has(u); });
+              q.seen = Array.from(new Set(seen.concat(res.map(r => String(r.url || r.title || '').replace(/[#?].*$/, ''))))).slice(-600);
+              q.lastRun = new Date().toISOString();
+              q.lastResults = res.length;
+              q.newCount = fresh.length;
+              q.newTitles = fresh.slice(0, 10).map(r => r.title).filter(Boolean);
+              await env.PRISM_KV.put(kk.name, JSON.stringify(q));
+              const runs = await env.PRISM_KV.get('research:runs', 'json') || [];
+              runs.unshift({ id: 'run-' + Date.now() + '-' + Math.random().toString(36).slice(2, 6), ts: q.lastRun, query: q.name || q.keywords, kind: q.cadence, count: res.length, newCount: fresh.length, results: res.slice(0, 40).map(r => ({ title: r.title, url: r.url, source: r.source, date: r.date || r.year || '', content: r.content || '' })) });
+              await env.PRISM_KV.put('research:runs', JSON.stringify(runs.slice(0, 100)));
+              if (fresh.length) {
+                try {
+                  const tgToken = k(env, ['telegram_token', 'TELEGRAM_TOKEN']) || '';
+                  const chatId = k(env, ['telegram_chat_id', 'TELEGRAM_CHAT_ID']) || '';
+                  if (tgToken && chatId) {
+                    const msg = 'Argentica Research â€” ' + (q.name || q.keywords) + ': ' + fresh.length + ' new source' + (fresh.length === 1 ? '' : 's') + '\n\n' + fresh.slice(0, 5).map(r => '\u2022 ' + r.title + (r.year ? ' (' + r.year + ')' : '')).join('\n');
+                    await fetch('https://api.telegram.org/bot' + tgToken + '/sendMessage', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ chat_id: chatId, text: msg.slice(0, 3500) }) });
+                  }
+                } catch (eN) {}
+              }
+            }
+          }
+        } catch (ePR) {}
+
         // ── Threads token upkeep: weekly refresh attempt; track 60-day expiry ──
         try {
           let to = null;
