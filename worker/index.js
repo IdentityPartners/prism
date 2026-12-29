@@ -5948,7 +5948,13 @@ data: ${JSON.stringify(data)}
     if (path === '/api/research/history' && request.method === 'GET') {
       try {
         const hist = env.PRISM_KV ? await env.PRISM_KV.get('research:runs', 'json') : null;
-        const list = (hist || []).map(r => ({ id: r.id, ts: r.ts, query: r.query, kind: r.kind, count: r.count }));
+        const list = (hist || []).map(r => ({
+          id: r.id,
+          ts: r.ts || r.ranAt || null,
+          query: r.query || r.keywords || '',
+          kind: r.kind || (r.queryId ? 'planned' : 'one-off'),
+          count: (typeof r.count === 'number') ? r.count : ((r.results || []).length)
+        }));
         return json({ runs: list }, 200, origin);
       } catch (e) { return json({ error: e.message, runs: [] }, 200, origin); }
     }
