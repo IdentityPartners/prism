@@ -71,7 +71,7 @@ function boot(){
     .catch(function(){})
     .then(function(){
       api('GET','/api/kv/get?key='+encodeURIComponent(K.docs)+'&t='+Date.now())
-        .then(function(d){ if(d && d.value){ try{ var remote = JSON.parse(d.value); if(remote.length >= state.docs.length) state.docs = remote; }catch(e){} } })
+        .then(function(d){ if(d && d.value){ try{ var remote = JSON.parse(d.value); if(remote && remote.length){ state.docs = remote; saveLocal(); } }catch(e){} } })
         .catch(function(){})
         .then(function(){
           if(!state.sections || !state.sections.length){ state.sections = defaultSections(); persistSections(); }
