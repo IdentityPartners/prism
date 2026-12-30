@@ -100,7 +100,7 @@ function upload(file, sectionId, opts){
   opts = opts || {};
   var docno = nextDocno();
   var doc = {
-    docno: docno, title: opts.title || file.name || 'Untitled', doctype: opts.doctype || 'Source',
+    docno: docno, title: opts.title || file.name || 'Untitled', doctype: opts.doctype || 'Unclassified', source: opts.source || 'Module leader',
     harvard: opts.harvard || harvardFrom(file.name||docno, false, null),
     tags: [], groups: [], series: [], links: [],
     section: sectionId, added: new Date().toISOString(),
@@ -180,7 +180,7 @@ function importLegacy(){
     var mods = JSON.parse(localStorage.getItem('study:modules')||'[]');
     var imp=[];
     mods.forEach(function(m){ (m.weeks||[]).forEach(function(w){ (w.resources||[]).forEach(function(r){
-      var d={ docno:nextDocno(), title:r.title||'Imported resource', doctype:'Source',
+      var d={ docno:nextDocno(), title:r.title||'Imported resource', doctype:'Unclassified', source:'Module leader',
         harvard:harvardFrom(String(r.title||'imported'), !!r.url, r.url),
         tags:['imported','study-hub'], groups:[], series:[], links:[],
         section:'secImported', added:new Date().toISOString(),
