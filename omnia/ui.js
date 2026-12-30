@@ -36,13 +36,13 @@ function renderTree(){
   }
 }
 function selectSection(sec){
-  OMN.state.curSection = sec; OMN.state.curSub = null; OMN.state.dtypeFilter = null;
+  OMN.state.curSection = sec; OMN.state.curSub = null; OMN.state.dtypeFilter = null; OMN.state.srcFilter = null;
   $('crumb').textContent = 'Omnia';
   $('main-title').textContent = sec.name;
   renderTree(); renderMain();
 }
 function selectSub(sec, sub){
-  OMN.state.curSection = sec; OMN.state.curSub = sub; OMN.state.dtypeFilter = null;
+  OMN.state.curSection = sec; OMN.state.curSub = sub; OMN.state.dtypeFilter = null; OMN.state.srcFilter = null;
   $('crumb').textContent = sec.name;
   $('main-title').textContent = sub.name;
   renderTree(); renderMain();
@@ -68,36 +68,46 @@ function renderMain(){
   var docIds = inSub ? (inSub.docs||[]) : allSectionDocIds(sec);
   var docs = OMN.state.docs.filter(function(d){ return docIds.indexOf(d.docno)>=0; });
   body.innerHTML = '';
-  /* doctype cards strip â€” sorted, labelled, clickable filters */
-  if(docs.length){
-    var counts = {};
-    docs.forEach(function(d){ var t=d.doctype||'Reading'; counts[t]=(counts[t]||0)+1; });
-    var cards = document.createElement('div'); cards.className='doc-cards';
-    var keys = Object.keys(counts).sort(function(a,b){ return counts[b]-counts[a] || a.localeCompare(b); });
-    keys.forEach(function(t){
-      var c = document.createElement('button'); c.type='button';
-      c.className='doc-card' + (OMN.state.dtypeFilter===t ? ' on' : '');
-      c.title = 'Show only ' + t;
-      c.innerHTML = '<div class="n">'+counts[t]+'</div><div class="l">'+esc(t)+'</div>';
-      c.onclick = function(){
-        OMN.state.dtypeFilter = (OMN.state.dtypeFilter===t) ? null : t;
-        renderMain();
-      };
-      cards.appendChild(c);
+  /* two dimensions: TYPE (what it is) and SOURCE (where it came from) */
+  if (docs.length) {
+    var tCounts = {}, sCounts = {};
+    docs.forEach(function (d) {
+      var tt = d.doctype || 'Unclassified';
+      var ss = d.source || 'Unattributed';
+      tCounts[tt] = (tCounts[tt] || 0) + 1;
+      sCounts[ss] = (sCounts[ss] || 0) + 1;
     });
-    var tot = document.createElement('div'); tot.className='doc-card tot';
-    tot.innerHTML = '<div class="n">'+docs.length+'</div><div class="l">All types</div>';
-    if(OMN.state.dtypeFilter) { tot.style.cursor='pointer'; tot.title='Clear the type filter'; tot.onclick=function(){ OMN.state.dtypeFilter=null; renderMain(); }; }
-    cards.appendChild(tot);
-    body.appendChild(cards);
-    if(OMN.state.dtypeFilter){
-      docs = docs.filter(function(d){ return (d.doctype||'Reading') === OMN.state.dtypeFilter; });
-      var f = document.createElement('div');
-      f.style.cssText='font-size:12px;color:var(--muted);margin-bottom:10px;';
-      f.textContent = 'Showing only ' + OMN.state.dtypeFilter + ' (' + docs.length + ') â€” click the card again to clear.';
-      body.appendChild(f);
+    function strip(label, counts, field) {
+      var wrap = document.createElement('div');
+      var hd = document.createElement('div');
+      hd.className = 'doc-cards-label';
+      hd.textContent = label;
+      wrap.appendChild(hd);
+      var row = document.createElement('div');
+      row.className = 'doc-cards';
+      Object.keys(counts).sort(function (x, y) { return counts[y] - counts[x] || x.localeCompare(y); })
+        .forEach(function (k) {
+          var c = document.createElement('button');
+          c.type = 'button';
+          c.className = 'doc-card' + ((field === 'dtype' ? OMN.state.dtypeFilter : OMN.state.srcFilter) === k ? ' on' : '');
+          c.title = 'Show only ' + k;
+          c.innerHTML = '<div class="n">' + counts[k] + '</div><div class="l">' + esc(k) + '</div>';
+          c.onclick = function () {
+            if (field === 'dtype') { OMN.state.dtypeFilter = (OMN.state.dtypeFilter === k) ? null : k; }
+            else { OMN.state.srcFilter = (OMN.state.srcFilter === k) ? null : k; }
+            renderMain();
+          };
+          row.appendChild(c);
+        });
+      wrap.appendChild(row);
+      return wrap;
     }
+    body.appendChild(strip('Type \u2014 what it is', tCounts, 'dtype'));
+    body.appendChild(strip('Source \u2014 where it came from', sCounts, 'srcFilter'));
   }
+
+  if (OMN.state.dtypeFilter) docs = docs.filter(function (d) { return (d.doctype || 'Unclassified') === OMN.state.dtypeFilter; });
+  if (OMN.state.srcFilter) docs = docs.filter(function (d) { return (d.source || 'Unattributed') === OMN.state.srcFilter; });
   var hdr = document.createElement('div');
   hdr.style.cssText='display:flex;justify-content:space-between;align-items:center;margin-bottom:10px;';
   hdr.innerHTML = '<span style="font-size:12px;color:var(--muted);">'+(inSub?esc(inSub.name):esc(sec.name))+' · '+docs.length+' document'+(docs.length===1?'':'s')+'</span>';
@@ -117,7 +127,7 @@ function docRow(d){
   el.className='doc-list-item';
   el.innerHTML = '<span class="docno">'+esc(d.docno)+'</span>'+
     '<span class="doc-t">'+esc(d.title)+'</span>'+
-    '<span class="doctype-chip">'+esc(d.doctype||'Reading')+'</span>'+
+    '<span class="doctype-chip">'+esc(d.doctype||'Unclassified')+'</span>'+'<span class="src-chip" title="Where this came from">'+esc(d.source||'Unattributed')+'</span>'+
     (d.spoken?'<span title="Spoken version saved" style="flex-shrink:0;">🔊</span>':'')+
     (d.url?'<span title="Original stored" style="flex-shrink:0;">☁</span>':'');
   el.onclick = function(){ openReader(d); };
@@ -145,12 +155,18 @@ function openUploadModal(){
     zone.innerHTML='<div style="font-weight:600;">'+esc(file.name)+'</div><div style="font-size:12px;color:var(--muted);">'+(file.size/1024|0)+' KB · click to change</div>';
   }
   bx.appendChild(zone); bx.appendChild(fi);
-  bx.appendChild(mLabel('Doc type'));
+  bx.appendChild(mLabel('Type - what it is'));
   var sel = document.createElement('select'); sel.className='sel';
-  ['Reading','Slides','Lecture recording','Workshop recording','Workshop instructions','Data set','Exemplar','Marking criteria','Handbook','Form & guidance','Web link','Video','Podcast','Journal (mine)','Chat import','Admin'].forEach(function(t){
+  OMN.TYPES.forEach(function(t){
     var o=document.createElement('option'); o.value=t; o.textContent=t; sel.appendChild(o);
   });
   bx.appendChild(sel);
+  bx.appendChild(mLabel('Source - where it came from'));
+  var srcSel = document.createElement('select'); srcSel.className='sel';
+  OMN.SOURCES.forEach(function(t){
+    var o=document.createElement('option'); o.value=t; o.textContent=t; srcSel.appendChild(o);
+  });
+  bx.appendChild(srcSel);
   var cb = document.createElement('label');
   cb.style.cssText='display:flex;gap:8px;align-items:center;font-size:13px;margin:12px 0;cursor:pointer;';
   cb.innerHTML='<input type="checkbox" id="ra-now"> <span>Produce read-aloud version immediately (extracts text on upload)</span>';
@@ -163,7 +179,7 @@ function openUploadModal(){
     var readNow = $('ra-now') && $('ra-now').checked;
     closeModal(bx);
     var t = uploadCtx.target;
-    OMN.upload(uploadCtx.file, t.id, { doctype: sel.value, readAloudNow: readNow });
+    OMN.upload(uploadCtx.file, t.id, { doctype: sel.value, source: srcSel.value, readAloudNow: readNow });
     var nd = OMN.state.docs[OMN.state.docs.length-1];
     if(nd){ t.docs = t.docs || []; t.docs.push(nd.docno); persistSectionsUI(); renderTree(); renderMain(); }
   };
@@ -279,7 +295,8 @@ function renderDetailsTab(rbody,d){
   var g = document.createElement('div'); g.className='meta-grid';
   g.innerHTML = '<label>Title</label><input class="inp" id="dt" value="'+esc(d.title)+'">';
   g.innerHTML += '<label>Harvard ref</label><textarea class="ta" id="dh" style="min-height:52px;">'+esc(d.harvard||'')+'</textarea>';
-  g.innerHTML += '<label>Doc type</label><input class="inp" id="dy" value="'+esc(d.doctype||'')+'">';
+  g.innerHTML += '<label>Type (what it is)</label><input class="inp" id="dy" value="'+esc(d.doctype||'')+'">';
+  g.innerHTML += '<label>Source (where from)</label><input class="inp" id="ds" value="'+esc(d.source||'')+'">';
   g.innerHTML += '<label>Tags (comma-sep)</label><input class="inp" id="dg" value="'+esc((d.tags||[]).join(', '))+'">';
   g.innerHTML += '<label>Groups</label><input class="inp" id="dgr" value="'+esc((d.groups||[]).join(', '))+'">';
   g.innerHTML += '<label>Series</label><input class="inp" id="dsr" value="'+esc((d.series||[]).join(', '))+'">';
@@ -289,7 +306,7 @@ function renderDetailsTab(rbody,d){
   var sv = mkBtn('Save details','primary');
   sv.style.marginTop='10px';
   sv.onclick=function(){
-    d.title = $('dt').value; d.harvard = $('dh').value; d.doctype = $('dy').value;
+    d.title = $('dt').value; d.harvard = $('dh').value; d.doctype = $('dy').value; d.source = $('ds') ? $('ds').value : d.source;
     d.tags = splitCsv($('dg').value); d.groups = splitCsv($('dgr').value); d.series = splitCsv($('dsr').value); d.links = splitCsv($('dlk').value);
     OMN.persistDocs('Saved ✓'); renderMain();
   };
@@ -349,7 +366,8 @@ function frontMatter(d){
   var y = '---\n';
   y += 'docno: '+d.docno+'\n';
   y += 'title: "'+d.title.replace(/"/g,'\\"')+'"\n';
-  y += 'doctype: '+(d.doctype||'Source')+'\n';
+  y += 'type: '+(d.doctype||'Unclassified')+'\n';
+  y += 'source: '+(d.source||'Unattributed')+'\n';
   y += 'harvard: "'+String(d.harvard||'').replace(/"/g,'\\"')+'"\n';
   y += 'added: '+d.added+'\n';
   if((d.tags||[]).length) y += 'tags: ['+(d.tags.join(', '))+']\n';
@@ -415,3 +433,11 @@ document.addEventListener('DOMContentLoaded', function(){
   sb.style.left='16px'; sb.style.right='auto';
   document.body.appendChild(sb);
 });
+
+OMN.TYPES = ['Journal article','Book chapter','Book','Report','Web page','Blog','Podcast','Video',
+  'Lecture recording','Workshop recording','Slides','Handout','Study notes','Reading list','Data set',
+  'Data tables','Statistics','Questionnaire','Codebook','Mark scheme','Assignment brief','Model answer',
+  'Guidance','Form','Consent form','Handbook','Template','Notice','Chat import','Unclassified'];
+
+OMN.SOURCES = ['Module leader','Academic source','Previous student','Academic staff','Goldsmiths',
+  'Institution','Professional body','Government / official','Media outlet','Own work','Unattributed'];
