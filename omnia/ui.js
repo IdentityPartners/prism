@@ -36,13 +36,13 @@ function renderTree(){
   }
 }
 function selectSection(sec){
-  OMN.state.curSection = sec; OMN.state.curSub = null;
+  OMN.state.curSection = sec; OMN.state.curSub = null; OMN.state.dtypeFilter = null;
   $('crumb').textContent = 'Omnia';
   $('main-title').textContent = sec.name;
   renderTree(); renderMain();
 }
 function selectSub(sec, sub){
-  OMN.state.curSection = sec; OMN.state.curSub = sub;
+  OMN.state.curSection = sec; OMN.state.curSub = sub; OMN.state.dtypeFilter = null;
   $('crumb').textContent = sec.name;
   $('main-title').textContent = sub.name;
   renderTree(); renderMain();
@@ -68,20 +68,35 @@ function renderMain(){
   var docIds = inSub ? (inSub.docs||[]) : allSectionDocIds(sec);
   var docs = OMN.state.docs.filter(function(d){ return docIds.indexOf(d.docno)>=0; });
   body.innerHTML = '';
-  /* doctype cards strip */
+  /* doctype cards strip â€” sorted, labelled, clickable filters */
   if(docs.length){
     var counts = {};
-    docs.forEach(function(d){ var t=d.doctype||'Source'; counts[t]=(counts[t]||0)+1; });
+    docs.forEach(function(d){ var t=d.doctype||'Reading'; counts[t]=(counts[t]||0)+1; });
     var cards = document.createElement('div'); cards.className='doc-cards';
-    Object.keys(counts).forEach(function(t){
-      var c = document.createElement('div'); c.className='doc-card';
+    var keys = Object.keys(counts).sort(function(a,b){ return counts[b]-counts[a] || a.localeCompare(b); });
+    keys.forEach(function(t){
+      var c = document.createElement('button'); c.type='button';
+      c.className='doc-card' + (OMN.state.dtypeFilter===t ? ' on' : '');
+      c.title = 'Show only ' + t;
       c.innerHTML = '<div class="n">'+counts[t]+'</div><div class="l">'+esc(t)+'</div>';
+      c.onclick = function(){
+        OMN.state.dtypeFilter = (OMN.state.dtypeFilter===t) ? null : t;
+        renderMain();
+      };
       cards.appendChild(c);
     });
-    var tot = document.createElement('div'); tot.className='doc-card';
-    tot.innerHTML = '<div class="n">'+docs.length+'</div><div class="l">Total</div>';
+    var tot = document.createElement('div'); tot.className='doc-card tot';
+    tot.innerHTML = '<div class="n">'+docs.length+'</div><div class="l">All types</div>';
+    if(OMN.state.dtypeFilter) { tot.style.cursor='pointer'; tot.title='Clear the type filter'; tot.onclick=function(){ OMN.state.dtypeFilter=null; renderMain(); }; }
     cards.appendChild(tot);
     body.appendChild(cards);
+    if(OMN.state.dtypeFilter){
+      docs = docs.filter(function(d){ return (d.doctype||'Reading') === OMN.state.dtypeFilter; });
+      var f = document.createElement('div');
+      f.style.cssText='font-size:12px;color:var(--muted);margin-bottom:10px;';
+      f.textContent = 'Showing only ' + OMN.state.dtypeFilter + ' (' + docs.length + ') â€” click the card again to clear.';
+      body.appendChild(f);
+    }
   }
   var hdr = document.createElement('div');
   hdr.style.cssText='display:flex;justify-content:space-between;align-items:center;margin-bottom:10px;';
@@ -102,7 +117,7 @@ function docRow(d){
   el.className='doc-list-item';
   el.innerHTML = '<span class="docno">'+esc(d.docno)+'</span>'+
     '<span class="doc-t">'+esc(d.title)+'</span>'+
-    '<span class="doctype-chip">'+esc(d.doctype||'Source')+'</span>'+
+    '<span class="doctype-chip">'+esc(d.doctype||'Reading')+'</span>'+
     (d.spoken?'<span title="Spoken version saved" style="flex-shrink:0;">🔊</span>':'')+
     (d.url?'<span title="Original stored" style="flex-shrink:0;">☁</span>':'');
   el.onclick = function(){ openReader(d); };
@@ -132,7 +147,7 @@ function openUploadModal(){
   bx.appendChild(zone); bx.appendChild(fi);
   bx.appendChild(mLabel('Doc type'));
   var sel = document.createElement('select'); sel.className='sel';
-  ['Ess. Reading','Rec. Reading','Dataset','Source','Spec / Mark Scheme','Journal (mine)','Imported Chat','Slides'].forEach(function(t){
+  ['Reading','Slides','Lecture recording','Workshop recording','Workshop instructions','Data set','Exemplar','Marking criteria','Handbook','Form & guidance','Web link','Video','Podcast','Journal (mine)','Chat import','Admin'].forEach(function(t){
     var o=document.createElement('option'); o.value=t; o.textContent=t; sel.appendChild(o);
   });
   bx.appendChild(sel);
