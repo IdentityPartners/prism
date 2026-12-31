@@ -8,7 +8,8 @@ function renderTree(){
   var q = ($('tree-q')&&$('tree-q').value||'').toLowerCase();
   body.innerHTML = '';
   OMN.state.sections.forEach(function(sec){
-    if(q && !sec.name.toLowerCase().includes(q)) return;
+    var modp = (OMN.modPrefix ? OMN.modPrefix(sec.name) : '').toLowerCase();
+    if(q && !sec.name.toLowerCase().includes(q) && !(modp && modp.includes(q))) return;
     var el = document.createElement('div');
     el.className = 'sec-item' + (OMN.state.curSection && OMN.state.curSection.id===sec.id ? ' active':'');
     el.innerHTML = '<span>'+sec.icon+'</span><span style="flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;">'+esc(sec.name)+'</span>';
@@ -179,7 +180,8 @@ function openUploadModal(){
     var readNow = $('ra-now') && $('ra-now').checked;
     closeModal(bx);
     var t = uploadCtx.target;
-    OMN.upload(uploadCtx.file, t.id, { doctype: sel.value, source: srcSel.value, readAloudNow: readNow });
+    OMN.upload(uploadCtx.file, t.id, { doctype: sel.value, source: srcSel.value, readAloudNow: readNow,
+      mod: OMN.modPrefix((OMN.state.curSection||{}).name), bucket: OMN.bucketCode(OMN.state.curSub ? OMN.state.curSub.name : '') });
     var nd = OMN.state.docs[OMN.state.docs.length-1];
     if(nd){ t.docs = t.docs || []; t.docs.push(nd.docno); persistSectionsUI(); renderTree(); renderMain(); }
   };
@@ -200,7 +202,8 @@ function pasteModal(){
     if(!ta.value.trim()){ OMN.toast('Paste some text first.'); return; }
     closeModal(bx);
     var fake = new File([ta.value], (ti.value.trim()||'pasted-note')+'.md', {type:'text/markdown'});
-    OMN.upload(fake, target.id, { doctype:'Journal (mine)' });
+    OMN.upload(fake, target.id, { doctype: 'Study notes', source: 'Own work',
+      mod: OMN.modPrefix((OMN.state.curSection||{}).name), bucket: OMN.bucketCode(OMN.state.curSub ? OMN.state.curSub.name : '') });
     var nd = OMN.state.docs[OMN.state.docs.length-1];
     if(nd){ target.docs = target.docs||[]; target.docs.push(nd.docno); persistSectionsUI(); renderTree(); renderMain(); }
   };
@@ -348,7 +351,7 @@ function runSearch(q){
   body.innerHTML='';
   var ql=q.toLowerCase(); var hits=0;
   OMN.state.docs.forEach(function(d){
-    var hay = [d.title, d.harvard, d.contentMd, d.notes, d.summary].join(' ').toLowerCase();
+    var hay = [d.docno, d.docnoOld, d.title, d.harvard, d.contentMd, d.notes, d.summary].join(' ').toLowerCase();
     if(hay.includes(ql)){
       hits++;
       var i = hay.indexOf(ql);
@@ -426,6 +429,19 @@ document.addEventListener('DOMContentLoaded', function(){
     });
   };
   $('tree-q').oninput = renderTree;
+  var osq = $('omnia-search');
+  if(osq){
+    var ost = null;
+    osq.oninput = function(){
+      clearTimeout(ost);
+      var v = osq.value.trim();
+      ost = setTimeout(function(){
+        if(v) runSearch(v);
+        else if(OMN.state.curSection) renderMain();
+      }, 220);
+    };
+    osq.onkeydown = function(e){ if(e.key==='Enter'){ clearTimeout(ost); var v=osq.value.trim(); if(v) runSearch(v); } };
+  }
   $('tts-stop').onclick = function(){ window.speechSynthesis && window.speechSynthesis.cancel(); this.style.display='none'; };
   $('doc-overlay').onclick = function(e){ if(e.target===this) closeReader(); };
   var sb = document.createElement('button'); sb.className='edit-toggle'; sb.textContent='🔍'; sb.title='Search all documents';
