@@ -305,6 +305,7 @@ function renderDetailsTab(rbody,d){
   g.innerHTML += '<label>Series</label><input class="inp" id="dsr" value="'+esc((d.series||[]).join(', '))+'">';
   g.innerHTML += '<label>Links (other docnos, comma-sep)</label><input class="inp" id="dlk" value="'+esc((d.links||[]).join(', '))+'">';
   g.innerHTML += '<label>Added</label><span style="padding-top:6px;font-size:13px;color:var(--muted);">'+esc((d.added||'').replace('T',' ').slice(0,16))+'</span>';
+  if (d.docnoOld) g.innerHTML += '<label>Formerly</label><span style="padding-top:6px;font-size:13px;color:var(--muted);">' + esc(d.docnoOld) + '</span>';
   rbody.appendChild(g);
   var sv = mkBtn('Save details','primary');
   sv.style.marginTop='10px';
