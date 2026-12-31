@@ -83,12 +83,42 @@ function boot(){
 function persistSections(){ saveLocal(); api('POST','/api/kv/set',{key:K.sections,value:JSON.stringify(state.sections)}).catch(function(){}); }
 function persistDocs(msg){ saveLocal(); api('POST','/api/kv/set',{key:K.docs,value:JSON.stringify(state.docs)}).catch(function(){}); if(msg) toast(msg); }
 
-function nextDocno(){
-  var n = 1;
-  state.docs.forEach(function(d){ if(d.docno){ var m=/OMN-(\d+)/.exec(d.docno); if(m) n=Math.max(n,parseInt(m[1],10)+1); } });
-  return 'OMN-' + String(n).padStart(3,'0');
+function modPrefix(name){
+  var M = {'Methodology':'MN','Quantitative Research Methods':'QRM','Dissertation':'DIS',
+           'SJ conceptual work':'SJO','PhD':'PHD','Imported chats':'CHT'};
+  if (M[name]) return M[name];
+  return String(name||'OMN').replace(/[^A-Za-z]/g,'').slice(0,3).toUpperCase() || 'OMN';
 }
-
+function bucketCode(gname){
+  var g = String(gname||'');
+  var w = /^Week\s+(\d+)/i.exec(g);
+  if (w) return 'WK' + w[1];
+  if (/^Assessment/i.test(g)) return 'ASM';
+  if (/^Examples/i.test(g)) return 'EXM';
+  if (/^Research proposals/i.test(g)) return 'PRP';
+  if (/^Ethics approval/i.test(g)) return 'ETH';
+  if (/^Reading\s*&?\s*sources/i.test(g)) return 'RES';
+  if (/^Chat imports/i.test(g)) return 'IMP';
+  return 'GEN';
+}
+var TYPECODE = {'Journal article':'JA','Book chapter':'BC','Book':'BK','Report':'RP','Web page':'WP','Blog':'BL',
+  'Podcast':'PC','Video':'VD','Lecture recording':'LR','Workshop recording':'WR','Workshop instructions':'WI',
+  'Slides':'SL','Handout':'HO','Study notes':'SN','Reading list':'RL','Data set':'DS','Data tables':'DT',
+  'Statistics':'ST','Questionnaire':'QN','Codebook':'CB','Mark scheme':'MK','Assignment brief':'AB',
+  'Model answer':'MA','Guidance':'GD','Form':'FM','Consent form':'CF','Handbook':'HB','Template':'TP',
+  'Notice':'NT','Chat import':'CI','Unclassified':'UC'};
+function typeCode(dt){ return TYPECODE[dt] || 'UC'; }
+function nextDocno(mod, bucket, tcode){
+  var pre = mod + '-' + bucket + '-' + tcode + '-';
+  var n = 0;
+  state.docs.forEach(function(d){
+    if(d.docno && d.docno.indexOf(pre) === 0){
+      var s = parseInt(d.docno.slice(pre.length), 10);
+      if(!isNaN(s) && s > n) n = s;
+    }
+  });
+  return pre + ('000' + (n+1)).slice(-3);
+}
 function harvardFrom(fileName, isWeb, url){
   var base = String(fileName||'Untitled').replace(/\.[^.]+$/,'').replace(/[_.]+/g,' ');
   var yr = new Date().getFullYear();
@@ -98,7 +128,7 @@ function harvardFrom(fileName, isWeb, url){
 
 function upload(file, sectionId, opts){
   opts = opts || {};
-  var docno = nextDocno();
+  var docno = nextDocno(opts.mod || 'OMN', opts.bucket || 'GEN', typeCode(opts.doctype));
   var doc = {
     docno: docno, title: opts.title || file.name || 'Untitled', doctype: opts.doctype || 'Unclassified', source: opts.source || 'Module leader',
     harvard: opts.harvard || harvardFrom(file.name||docno, false, null),
@@ -180,7 +210,7 @@ function importLegacy(){
     var mods = JSON.parse(localStorage.getItem('study:modules')||'[]');
     var imp=[];
     mods.forEach(function(m){ (m.weeks||[]).forEach(function(w){ (w.resources||[]).forEach(function(r){
-      var d={ docno:nextDocno(), title:r.title||'Imported resource', doctype:'Unclassified', source:'Module leader',
+      var d={ docno:nextDocno('CHT','IMP','CI'), title:r.title||'Imported resource', doctype:'Unclassified', source:'Module leader',
         harvard:harvardFrom(String(r.title||'imported'), !!r.url, r.url),
         tags:['imported','study-hub'], groups:[], series:[], links:[],
         section:'secImported', added:new Date().toISOString(),
@@ -198,7 +228,7 @@ function importLegacy(){
   }catch(e){ err('Import failed: '+e.message); }
 }
 
-return { state:state, boot:boot, upload:upload, importLegacy:importLegacy,
+return { state:state, boot:boot, upload:upload, importLegacy:importLegacy, modPrefix:modPrefix, bucketCode:bucketCode, typeCode:typeCode, nextDocno:nextDocno,
   err:err, info:info, toast:toast, api:api, persistDocs:persistDocs,
   cacheCheck:function(key){ state.cacheKey=key; try{ if(localStorage.getItem('omnia:cache')!==key){ localStorage.setItem('omnia:cache',key); } }catch(e){} } };
 })();
