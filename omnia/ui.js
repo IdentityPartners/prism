@@ -130,7 +130,7 @@ function docRow(d){
     '<span class="doc-t">'+esc(d.title)+'</span>'+
     '<span class="doctype-chip">'+esc(d.doctype||'Unclassified')+'</span>'+'<span class="src-chip" title="Where this came from">'+esc(d.source||'Unattributed')+'</span>'+
     (d.spoken?'<span title="Spoken version saved" style="flex-shrink:0;">🔊</span>':'')+
-    (d.url?'<span title="Original stored" style="flex-shrink:0;">☁</span>':'');
+    (d.r2Key?'<span title="File stored in Argentica" style="flex-shrink:0;">📎</span>':(d.url?'<span title="VLE link only - no file stored" style="flex-shrink:0;opacity:.45;">↗</span>':''));
   el.onclick = function(){ openReader(d); };
   return el;
 }
@@ -430,6 +430,15 @@ document.addEventListener('DOMContentLoaded', function(){
     });
   };
   $('tree-q').oninput = renderTree;
+  try {
+    var tb = document.querySelector('.omn-tree');
+    if (tb && typeof omnMountDropZone === 'function') {
+      var dz = document.createElement('div');
+      dz.style.cssText = 'padding:8px 10px;border-bottom:1px solid var(--border);';
+      tb.insertBefore(dz, tb.querySelector('.omn-tree-body'));
+      omnMountDropZone(dz);
+    }
+  } catch(e) {}
   var osq = $('omnia-search');
   if(osq){
     var ost = null;
