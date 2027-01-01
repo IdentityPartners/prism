@@ -4,19 +4,16 @@
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
 <title>Omnia — Argentica</title>
+<link rel="stylesheet" href="/shared/argentica.css">
 <link rel="icon" type="image/svg+xml" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='6' fill='%230f6b5f'/%3E%3Ccircle cx='11' cy='11' r='6' fill='%23fbf9f4'/%3E%3Ccircle cx='21' cy='21' r='6' fill='%23fbf9f4'/%3E%3C/svg%3E">
 <style>
 :root{--bg:#fbf9f4;--fg:#2a2420;--muted:#8a8078;--border:#e6dfd3;--elev:#ffffff;--accent:#0f6b5f;--accent-l:#e2f0ee;--danger:#c2413a;--sunken:#f1ece2;}
 *{box-sizing:border-box;}
 body{margin:0;font-family:'Segoe UI',system-ui,sans-serif;background:var(--bg);color:var(--fg);font-size:15px;}
 a{color:var(--accent);}
-.omn-topbar{display:flex;align-items:center;gap:2px;height:46px;padding:0 14px;background:var(--elev);border-bottom:1px solid var(--border);flex-shrink:0;position:relative;z-index:60;}
-.omn-topbar a{text-decoration:none;color:var(--fg);font-size:13px;padding:5px 10px;border-radius:6px;white-space:nowrap;}
-.omn-topbar a:hover{background:var(--sunken);}
-.omn-topbar a.home{font-weight:700;color:var(--accent);margin-right:10px;}
-.omn-topbar a.here{background:var(--accent-l);color:var(--accent);font-weight:600;}
-.omn-topbar .spacer{flex:1;}
-.omn-shell{display:flex;height:calc(100vh - 46px);overflow:hidden;}
+.arg-page[data-key="omnia"]{display:flex;flex-direction:column;height:100vh;padding:0;max-width:none;}
+.arg-page[data-key="omnia"] > .arg-tabs{margin:0 22px;padding-top:14px;}
+.omn-shell{display:flex;flex:1;min-height:0;overflow:hidden;}
 .omn-tree{width:290px;flex-shrink:0;border-right:1px solid var(--border);background:var(--elev);display:flex;flex-direction:column;overflow:hidden;}
 .omn-tree-hdr{padding:12px 14px;border-bottom:1px solid var(--border);display:flex;align-items:center;justify-content:space-between;}
 .omn-tree-hdr h2{font-size:15px;margin:0;}
@@ -87,17 +84,7 @@ a{color:var(--accent);}
 </style>
 </head>
 <body>
-<nav class="omn-topbar" aria-label="Argentica">
-  <a class="home" href="/argentica/" title="Argentica home">Argentica</a>
-  <a href="/argentica/chat/">Chat</a>
-  <a href="/omnia/" class="here" aria-current="page">Omnia</a>
-  <a href="/argentica/library/notebooks/">Notebooks</a>
-  <a href="/argentica/library/debate/">Debate society</a>
-  <a href="/argentica/research/">Search</a>
-  <a href="/argentica/research/runs/">Scheduled runs</a>
-  <span class="spacer"></span>
-  <a href="/argentica/system/">Status</a>
-</nav>
+<div class="arg-page" data-key="omnia" style="padding:0; max-width:none;">
 <div class="omn-shell">
   <div class="omn-tree">
     <div class="omn-tree-hdr"><h2>📚 Omnia</h2><button class="btn small primary" id="add-sec-btn">+ Section</button></div>
@@ -120,12 +107,14 @@ a{color:var(--accent);}
     <div class="omn-body" id="main-body"><div class="empty">Pick a section, or use the tree filter.</div></div>
   </div>
 </div>
+</div>
 <div class="overlay" id="doc-overlay"><div class="reader" id="reader"></div></div>
 <button class="edit-toggle" id="edit-toggle">✏ Edit</button>
 <div class="toast" id="toast"></div>
-<script src="/omnia/app.js?v=20261231a"></script>
-<script src="/omnia/ui.js?v=20261231a"></script>
-<script src="/omnia/extract.js?v=20261231a"></script>
-<script>OMN.cacheCheck('20261231a');</script>
+<script src="/shared/argentica.js"></script>
+<script src="/omnia/app.js?v=20261231b"></script>
+<script src="/omnia/ui.js?v=20261231b"></script>
+<script src="/omnia/extract.js?v=20261231b"></script>
+<script>ARG.buildShell('omnia'); OMN.cacheCheck('20261231b');</script>
 </body>
 </html>
