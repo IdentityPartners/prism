@@ -65,9 +65,10 @@
     library: {
       nav: 'Library',
       tabs: [
-        { label: 'Omnia', href: '/omnia/', key: 'library' },
+        { label: 'Omnia', href: '/omnia/', key: 'omnia' },
+        { label: 'Readings', href: '/argentica/library/', key: 'library' },
         { label: 'Notebooks', href: '/argentica/library/notebooks/', key: 'notebooks' },
-        { label: 'Knowledge base', href: '/omnia/', key: 'knowledge' },
+        { label: 'Knowledge base', href: '/argentica/library/knowledge/', key: 'knowledge' },
         { label: 'Debate society', href: '/argentica/library/debate/', key: 'debate' },
         { label: 'Search', href: '/argentica/library/search/', key: 'library-search' }
       ]
