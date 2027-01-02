@@ -1,4 +1,4 @@
-/**
+﻿/**
  * ARGENTICA WORKER v1.0
  * Clean ES module — no compiled bundle
  * Built: 19 October 2026
@@ -5440,18 +5440,20 @@ data: ${JSON.stringify(data)}
       try {
         const body = await request.json();
         const text = (body.text || '').substring(0, 5000);
-        const voice = body.voice || 'aura-arcas-en';
+        const voice = body.voice || '';
         const provider = body.provider || 'deepgram';
         const DGKEY = k(env, ['deepgram_api_key','DEEPGRAM_API_KEY']) || '';
         const CARTKEY = k(env, ['cartesia_api_key','CARTESIA_API_KEY']) || '';
         const GKEY = k(env, ['gemini_free_key','GEMINI_FREE_KEY','gemini_api_key','GEMINI_API_KEY']) || '';
         const SMKEY = k(env, ['smallest_ai_api_key','SMALLEST_AI_API_KEY']) || '';
         const FISHKEY = k(env, ['fish_audio_api_key','FISH_AUDIO_API_KEY']) || '';
+        const ELKEY = k(env, ['elevenlabs_api_key','ELEVENLABS_API_KEY']) || '';
 
         if (!text) return json({error:'No text'}, 400, origin);
 
         if (provider === 'deepgram' && DGKEY) {
-          const resp = await fetch(`https://api.deepgram.com/v1/speak?model=${voice}`, {
+          const dgVoice = (voice && voice.indexOf('aura-') === 0) ? voice : 'aura-arcas-en';
+          const resp = await fetch(`https://api.deepgram.com/v1/speak?model=${dgVoice}`, {
             method:'POST', headers:{'Authorization':'Token '+DGKEY, 'Content-Type':'application/json'},
             body:JSON.stringify({text})
           });
@@ -5486,9 +5488,10 @@ data: ${JSON.stringify(data)}
         }
 
         if (provider === 'cartesia' && CARTKEY) {
+          const cartVoice = (voice && voice.indexOf('aura-') !== 0) ? voice : 'a0e99841-438c-4a64-b679-ae501e7d6091';
           const resp = await fetch('https://api.cartesia.ai/tts/bytes', {
             method:'POST', headers:{'X-API-Key':CARTKEY, 'Content-Type':'application/json', 'Cartesia-Version':'2024-06-10'},
-            body:JSON.stringify({transcript:text, model_id:'sonic-2', voice:{mode:'id', id:voice || 'a0e99841-438c-4a64-b679-ae501e7d6091'}, output_format:{container:'mp3', encoding:'mp3', sample_rate:44100}})
+            body:JSON.stringify({transcript:text, model_id:'sonic-2', voice:{mode:'id', id:cartVoice}, output_format:{container:'mp3', encoding:'mp3', sample_rate:44100}})
           });
           if (resp.ok) {
             const audio = await resp.arrayBuffer();
@@ -5508,6 +5511,18 @@ data: ${JSON.stringify(data)}
           if (audioData) {
             const buf = Uint8Array.from(atob(audioData), c => c.charCodeAt(0));
             return new Response(buf, {headers:{'Content-Type':'audio/mpeg','Access-Control-Allow-Origin':origin}});
+          }
+        }
+
+        if (provider === 'elevenlabs' && ELKEY) {
+          const elVoice = (voice && voice.indexOf('aura-') !== 0) ? voice : 'pNInz6obpgDQGcFmaJgB';
+          const resp = await fetch('https://api.elevenlabs.io/v1/text-to-speech/' + elVoice, {
+            method:'POST', headers:{'xi-api-key':ELKEY, 'Content-Type':'application/json'},
+            body:JSON.stringify({text, model_id:'eleven_multilingual_v2'})
+          });
+          if (resp.ok) {
+            const audio = await resp.arrayBuffer();
+            return new Response(audio, {headers:{'Content-Type':'audio/mpeg','Access-Control-Allow-Origin':origin}});
           }
         }
 
