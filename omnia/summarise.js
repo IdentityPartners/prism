@@ -36,7 +36,8 @@ function sumPrompt(length, style, extra) {
   var p = 'You are summarising a document for a sociologist. Summary of the following document. '
     + 'Length: ' + (words[length] || words.medium) + '. '
     + (shape[style] || shape.bullets) + ' '
-    + 'Do not add opinions or commentary beyond the document. Do not invent content. ';
+    + 'Do not add opinions or commentary beyond the document. Do not invent content. '
+    + 'Output only the summary itself. No hashtags, no signature, no contact details, no footer, no preamble, and no closing remarks. ';
   if (extra && extra.trim()) {
     p += 'Extra instructions from the reader (follow these above all): ' + extra.trim();
   } else {
