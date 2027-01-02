@@ -53,10 +53,10 @@ function voicePost(provider, text, voice) {
 /* Try the configured chain; resolve with a Blob on first success. */
 function voiceBlob(text, voices) {
   var chain = [
-    ['deepgram', null],
-    ['gemini', 'Puck'],
     ['cartesia', null],
-    ['smallest', null]
+    ['elevenlabs', null],
+    ['deepgram', null],
+    ['gemini', 'Puck']
   ];
   if (voices && voices.chain) chain = voices.chain;
   var i = 0;
